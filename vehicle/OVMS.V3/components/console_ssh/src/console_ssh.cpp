@@ -59,6 +59,7 @@
 #include <wolfssh/log.h>
 #include <wolfssh/internal.h>
 #include "console_ssh.h"
+#include "mg_version.h"
 
 static void wolfssh_logger(enum wolfSSH_LogLevel level, const char* const msg);
 static void wolfssl_logger(int level, const char* const msg);
@@ -77,7 +78,11 @@ static const char newline = '\n';
 
 OvmsSSH MySSH __attribute__ ((init_priority (8300)));
 
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+static void MongooseHandler(struct mg_connection *nc, int ev, void *p, void *fn_data)
+#else /* MG_VERSION_NUMBER */
 static void MongooseHandler(struct mg_connection *nc, int ev, void *p)
+#endif /* MG_VERSION_NUMBER */
   {
   MySSH.EventHandler(nc, ev, p);
   }
@@ -86,11 +91,30 @@ void OvmsSSH::EventHandler(struct mg_connection *nc, int ev, void *p)
   {
   switch (ev)
     {
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    case MG_EV_OPEN:
+      {
+      if (nc->is_listening)
+        {
+        ESP_LOGI(tag, "LLA: MG_EV_OPEN, conn %p, data %p : SERVER is listening", nc, p);
+        }
+      break;
+      }
+    case MG_EV_ERROR:
+      {
+      ESP_LOGE(tag, "LLA: MG_EV_OPEN, conn %p, data %p : Error: %s", nc, p, (char *) p);
+      break;
+      }
+#endif /* MG_VERSION_NUMBER */
     case MG_EV_ACCEPT:
       {
       ESP_EARLY_LOGV(tag, "Event MG_EV_ACCEPT conn %p, data %p", nc, p);
       ConsoleSSH* child = new ConsoleSSH(this, nc);
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+      nc->fn_data = child;
+#else /* MG_VERSION_NUMBER */
       nc->user_data = child;
+#endif /* MG_VERSION_NUMBER */
       break;
       }
 
@@ -126,18 +150,34 @@ void OvmsSSH::EventHandler(struct mg_connection *nc, int ev, void *p)
       }
       break;
 
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    case MG_EV_READ:
+#else /* MG_VERSION_NUMBER */
     case MG_EV_RECV:
+#endif /* MG_VERSION_NUMBER */
       {
       ESP_EARLY_LOGV(tag, "Event MG_EV_RECV conn %p, data received %d", nc, *(int*)p);
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+      ConsoleSSH* child = (ConsoleSSH*)nc->fn_data;
+#else /* MG_VERSION_NUMBER */
       ConsoleSSH* child = (ConsoleSSH*)nc->user_data;
+#endif /* MG_VERSION_NUMBER */
       child->Receive();
       }
       break;
 
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    case MG_EV_WRITE:
+#else /* MG_VERSION_NUMBER */
     case MG_EV_SEND:
+#endif /* MG_VERSION_NUMBER */
       {
       ESP_EARLY_LOGV(tag, "Event MG_EV_SEND conn %p, data %p", nc, p);
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+      ConsoleSSH* child = (ConsoleSSH*)nc->fn_data;
+#else /* MG_VERSION_NUMBER */
       ConsoleSSH* child = (ConsoleSSH*)nc->user_data;
+#endif /* MG_VERSION_NUMBER */
       child->Sent();
       break;
       }
@@ -368,8 +408,13 @@ void ConsoleSSH::Receive()
   else
     {
     ESP_EARLY_LOGE(tag, "Timeout queueing message in ConsoleSSH::Receive\n");
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    struct mg_iobuf* io = &m_connection->recv;
+    mg_iobuf_del(io, 0, io->len);
+#else /* MG_VERSION_NUMBER */
     mbuf *io = &m_connection->recv_mbuf;
     mbuf_remove(io, io->len);
+#endif /* MG_VERSION_NUMBER */
     }
   }
 
@@ -378,7 +423,11 @@ void ConsoleSSH::Send()
   {
   if (m_state != SOURCE_SEND || !m_sent)
     {
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    if (m_drain > 0 && m_connection->send.len == 0)
+#else /* MG_VERSION_NUMBER */
     if (m_drain > 0 && m_connection->send_mbuf.len == 0)
+#endif /* MG_VERSION_NUMBER */
       write("", 0);       // Wake up output after draining
     return;
     }
@@ -410,13 +459,21 @@ void ConsoleSSH::Send()
     // return EWOUDBLOCK
     ESP_EARLY_LOGE(tag, "Error %d in wolfSSH_stream_send: %s", ret, GetErrorString(ret));
 
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    m_connection->is_draining = 1;
+#else /* MG_VERSION_NUMBER */
     m_connection->flags |= MG_F_SEND_AND_CLOSE;
+#endif /* MG_VERSION_NUMBER */
     m_state = CLOSING;
     }
   else if (m_size < 0)
     {
     ESP_EARLY_LOGE(tag, "Error %d reading file in source scp: %s", m_size, strerror(m_size));
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    m_connection->is_draining = 1;
+#else /* MG_VERSION_NUMBER */
     m_connection->flags |= MG_F_SEND_AND_CLOSE;
+#endif /* MG_VERSION_NUMBER */
     m_state = CLOSING;
     }
   else  // EOF on fread()
@@ -663,8 +720,8 @@ void ConsoleSSH::HandleDeviceEvent(void* pEvent)
         rc = GetResponse();
         if (rc < 1)
           break;
-	if (m_state == SOURCE_SEND)
-	    ESP_LOGW(tag, "RECV not expected in SOURCE_SEND state");
+        if (m_state == SOURCE_SEND)
+          ESP_LOGW(tag, "RECV not expected in SOURCE_SEND state");
         if (m_buffer[0] == '\1')
           {
           ESP_LOGW(tag, "Source: %s", &m_buffer[1]);
@@ -925,7 +982,11 @@ void ConsoleSSH::HandleDeviceEvent(void* pEvent)
     return;
     }
   ESP_LOGE(tag, "Error %d in reception: %s", rc, GetErrorString(rc));
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  m_connection->is_draining = 1;
+#else /* MG_VERSION_NUMBER */
   m_connection->flags |= MG_F_SEND_AND_CLOSE;
+#endif /* MG_VERSION_NUMBER */
   }
 
 // This is called to shut down the SSH connection when the "exit" command is input.
@@ -966,16 +1027,21 @@ int ConsoleSSH::printf(const char* fmt, ...)
 
 ssize_t ConsoleSSH::write(const void *buf, size_t nbyte)
   {
-  // m_closing is checked first on purpose: once the connection is closing the
-  // mongoose nc (m_connection) may already be freed, so short-circuit before
-  // dereferencing it. Same reason SendCallback bails on IsClosing() first.
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  if (m_closing || !m_ssh || (m_connection->is_draining))
+#else /* MG_VERSION_NUMBER */
   if (m_closing || !m_ssh || (m_connection->flags & MG_F_SEND_AND_CLOSE))
+#endif /* MG_VERSION_NUMBER */
     return 0;
 
   int ret = 0;
   if (m_drain > 0)
     {
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    if (m_connection->send.len > 0)
+#else /* MG_VERSION_NUMBER */
     if (m_connection->send_mbuf.len > 0)
+#endif /* MG_VERSION_NUMBER */
       {
       m_drain += nbyte;
       return 0;
@@ -1046,7 +1112,11 @@ ssize_t ConsoleSSH::write(const void *buf, size_t nbyte)
     else
       {
       ESP_LOGE(tag, "wolfSSH_stream_send returned %d: %s", ret, GetErrorString(ret));
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+      m_connection->is_draining = 1;
+#else /* MG_VERSION_NUMBER */
       m_connection->flags |= MG_F_SEND_AND_CLOSE;
+#endif /* MG_VERSION_NUMBER */
       }
     }
   else
@@ -1065,14 +1135,22 @@ int RecvCallback(WOLFSSH* ssh, void* data, word32 size, void* ctx)
 
 int ConsoleSSH::RecvCallback(char* buf, uint32_t size)
   {
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  struct mg_iobuf* io = &m_connection->recv;
+#else /* MG_VERSION_NUMBER */
   mbuf *io = &m_connection->recv_mbuf;
+#endif /* MG_VERSION_NUMBER */
   size_t len = io->len;
   if (size < len)
     len = size;
   else if (len == 0)
     return WS_CBIO_ERR_WANT_READ;       // No more data available
   memcpy(buf, io->buf, len);
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  mg_iobuf_del(io, 0, len);
+#else /* MG_VERSION_NUMBER */
   mbuf_remove(io, len);
+#endif /* MG_VERSION_NUMBER */
   return len;
   }
 
@@ -1088,7 +1166,11 @@ int SendCallback(WOLFSSH* ssh, void* data, word32 size, void* ctx)
   size_t ret = mg_send(nc, (char*)data, size);
   if (ret == 0)
     {
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    if (!((ConsoleSSH*)nc->fn_data)->IsDraining())
+#else /* MG_VERSION_NUMBER */
     if (!console->IsDraining())
+#endif /* MG_VERSION_NUMBER */
       {
       size_t free8 = heap_caps_get_free_size(MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL);
       ESP_LOGW(tag, "send blocked on %u-byte packet: low free memory %zu", size, free8);
@@ -1210,6 +1292,9 @@ static void wolfssh_logger(enum wolfSSH_LogLevel level, const char* const msg)
     case WS_LOG_SFTP:
     case WS_LOG_USER:
     case WS_LOG_ERROR:
+#if LIBWOLFSSH_VERSION_HEX >= 0x01004012
+    case WS_LOG_CERTMAN:
+#endif
       ESP_LOGE(wolfssh_tag, "%s", msg);
       break;
 
