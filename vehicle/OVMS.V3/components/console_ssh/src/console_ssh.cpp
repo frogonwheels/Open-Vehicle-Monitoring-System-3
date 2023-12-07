@@ -314,7 +314,7 @@ ConsoleSSH::ConsoleSSH(OvmsSSH* server, struct mg_connection* nc)
   {
   m_server = server;
   m_connection = nc;
-  m_queue = xQueueCreate(100, sizeof(Event));
+  m_queue = xQueueCreate(100, sizeof(OvmsConsole::Event));
   m_ssh = NULL;
   m_state = ACCEPT;
   m_drain = 0;
@@ -468,7 +468,7 @@ void ConsoleSSH::HandleDeviceEvent(void* pEvent)
   size_t filename = 0;
   Level level;
   int rc = 0;
-  Event event = *(Event*)pEvent;
+  OvmsConsole::Event event = *(OvmsConsole::Event*)pEvent;
   if (event.type != RECV)
     {
     ESP_LOGE(tag, "Unknown event type %d in ConsoleSSH", event.type);

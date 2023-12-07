@@ -161,7 +161,7 @@ void OvmsTelnet::NetManStop(std::string event, void* data)
 ConsoleTelnet::ConsoleTelnet(struct mg_connection* nc)
   {
   m_connection = nc;
-  m_queue = xQueueCreate(100, sizeof(Event));
+  m_queue = xQueueCreate(100, sizeof(OvmsConsole::Event));
 
   static const telnet_telopt_t options[] =
     {
@@ -213,7 +213,7 @@ void ConsoleTelnet::Receive()
 
 void ConsoleTelnet::HandleDeviceEvent(void* pEvent)
   {
-  Event event = *(Event*)pEvent;
+  OvmsConsole::Event event = *(OvmsConsole::Event*)pEvent;
   switch (event.type)
     {
     case RECV:

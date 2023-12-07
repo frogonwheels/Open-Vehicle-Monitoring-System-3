@@ -192,13 +192,13 @@ void OvmsConsole::Service()
   {
   vTaskDelay(50 / portTICK_PERIOD_MS);
 
-  for (;;)
+  for (;m_queue;)
     {
     Poll(portMAX_DELAY);
     }
   }
 
-void OvmsConsole::Poll(portTickType ticks, QueueHandle_t queue)
+void OvmsConsole::Poll(portTickType ticks, QueueHandle_t &queue)
   {
   Event event;
 
@@ -229,12 +229,15 @@ void OvmsConsole::Poll(portTickType ticks, QueueHandle_t queue)
         if (xQueueSendToBack(m_deferred, (void *)&event, 0) != pdPASS)
           {
           Event discard;
-          xQueueReceive(m_deferred, (void*)&discard, 0);
+          auto recRes = xQueueReceive(m_deferred, (void*)&discard, 0);
           xQueueSendToBack(m_deferred, (void *)&event, 0);
-          if (discard.type == ALERT_MULTI)
-            discard.multi->release();
-          else
-            free(discard.buffer);
+          if (recRes)
+            {
+            if (discard.type == ALERT_MULTI)
+              discard.multi->release();
+            else
+              free(discard.buffer);
+            }
           ++m_discarded;
           }
         continue;

@@ -50,7 +50,7 @@ class ConsoleAsync : public OvmsConsole, public TaskBase
     ssize_t write(const void *buf, size_t nbyte);
 
   private:
-    void Service();
+    void Service() override;
     static int ConsoleLogger(const char* fmt, va_list arg) __attribute__ ((format (printf, 1, 0)));
     void HandleDeviceEvent(void* pEvent);
 

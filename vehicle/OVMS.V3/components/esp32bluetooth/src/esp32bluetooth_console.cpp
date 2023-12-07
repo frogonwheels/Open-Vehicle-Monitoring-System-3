@@ -44,7 +44,7 @@ OvmsBluetoothConsole::OvmsBluetoothConsole(OvmsBluetoothAppConsole* app)
   {
   m_app = app;
   m_issecure = true;
-  m_queue = xQueueCreate(100, sizeof(Event));
+  m_queue = xQueueCreate(100, sizeof(OvmsConsole::Event));
   Initialize("Bluetooth");
   ESP_LOGD(tag, "Created OvmsBluetoothConsole");
   }
@@ -79,7 +79,7 @@ void OvmsBluetoothConsole::DataToConsole(uint8_t* data, size_t len)
 
 void OvmsBluetoothConsole::HandleDeviceEvent(void* pEvent)
   {
-  Event event = *(Event*)pEvent;
+  OvmsConsole::Event event = *(OvmsConsole::Event*)pEvent;
   switch (event.type)
     {
     case RECV:
