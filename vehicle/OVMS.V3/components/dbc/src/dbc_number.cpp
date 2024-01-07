@@ -55,6 +55,12 @@ dbcNumber::dbcNumber(double value)
   Set(value);
   }
 
+dbcNumber::dbcNumber(const dbcNumber& value)
+  {
+  m_type = value.m_type;
+  memcpy(&m_value,&value.m_value,sizeof(m_value));
+  }
+
 dbcNumber::~dbcNumber()
   {
   }

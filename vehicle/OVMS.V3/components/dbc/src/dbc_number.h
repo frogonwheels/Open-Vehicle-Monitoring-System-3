@@ -50,6 +50,7 @@ class dbcNumber
     dbcNumber(int32_t value);
     dbcNumber(uint32_t value);
     dbcNumber(double value);
+    dbcNumber(const dbcNumber& value);
     ~dbcNumber();
 
   public:

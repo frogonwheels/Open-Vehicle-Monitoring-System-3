@@ -142,12 +142,24 @@ static const char* states[] = {"Run", "Rdy", "Blk", "Sus", "Del"};
 class Name
   {
   public:
-    inline Name() {}
+    inline Name() { words[0] = 0;}
     inline Name(const char *name)
       {
       for (int i = 0; i < NAMELEN/4; ++i)
         words[i] = 0;
-      strncpy(bytes, name, NAMELEN-1);
+      auto len=strlen(name);
+      if (len >= NAMELEN)
+        len = NAMELEN-1;
+      // This gets stored in memory that can only be accessed as whole 32bit values.
+      // Setting using standard pointer operations can cause errors.
+      int i;
+      for (i = 0; i < len; ++i)
+        {
+        char ch = name[i];
+        set(i,ch);
+        if (!ch) break;
+        }
+      set(i, '\0');
       }
     inline Name(const Name& name)
       {
@@ -155,27 +167,57 @@ class Name
         words[i] = name.words[i];
       bytes[NAMELEN-1] = '\0';
       }
-    inline bool operator==(Name& a)
+    inline bool operator==(const Name& a) const
       {
       for (int i = 0; i < NAMELEN/4 - 1; ++i)
         if (a.words[i] != words[i]) return false;
       if (a.words[NAMELEN/4-1] != (words[NAMELEN/4-1] & 0x7FFFFFFF)) return false;
       return true;
       }
-    inline char operator[](int i) { return (words[i/4] >> ((i & 3) * 8)) & 0xFF; }
+    inline char operator[](int i) const { return (words[i/4] >> ((i & 3) * 8)) & 0xFF; }
     inline void set(int i, char c)
       {
       words[i/4] &= ~(0xFF << ((i & 3) * 8));
       words[i/4] |= c << ((i & 3) * 8);
       }
+    Name &operator=(const Name& rhs);
+    Name &operator=(const char *rhs);
+
   public:
     union
       {
       char bytes[NAMELEN];
-      int words[NAMELEN/4];
+      uint32_t words[NAMELEN/4];
       };
   };
 
+Name &Name::operator=(const Name& rhs)
+  {
+  for (int i = 0; i < NAMELEN/4; ++i)
+    words[i] = rhs.words[i];
+  return *this;
+  }
+Name &Name::operator=(const char *rhs)
+  {
+  for (int i = 0; i < NAMELEN/4; ++i)
+    words[i] = 0;
+  /*
+  strncpy(bytes, rhs, NAMELEN-1);
+  bytes[NAMELEN-1] = '\0';
+  */
+  auto len=strlen(rhs);
+  if (len >= NAMELEN)
+    len = NAMELEN-1;
+  int i;
+  for (i = 0; i < len; ++i)
+    {
+    char ch = rhs[i];
+    set(i,ch);
+    if (!ch) break;
+    }
+  set(i, '\0');
+  return *this;
+  }
 
 class TaskMap
   {
@@ -214,10 +256,11 @@ class TaskMap
         ++count;
         }
       map[i].id = taskid;
-      map[i].name = Name(name);
+      Name nm(name);
+      map[i].name = nm;
       return true;
       }
-    bool find(TaskHandle_t taskid, Name& name)
+    bool find(TaskHandle_t taskid, Name& name) const
       {
       for (int i = 0; i < count; ++i)
         {
@@ -231,7 +274,7 @@ class TaskMap
       name.bytes[NAMELEN-1] = 0x80;
       return false;
       }
-    TaskHandle_t find(Name& name)
+    TaskHandle_t find(const Name& name) const
       {
       for (int i = 0; i < count; ++i)
         {
@@ -284,7 +327,7 @@ class TaskMap
         }
       return false;
       }
-    void dump()
+    void dump() const
       {
       for (int i = 0; i < count; ++i)
         {
