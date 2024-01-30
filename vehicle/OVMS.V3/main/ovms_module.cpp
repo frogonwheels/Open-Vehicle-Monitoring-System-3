@@ -139,83 +139,157 @@ static HeapTotals* changes = NULL;
 static const char* states[] = {"Run", "Rdy", "Blk", "Sus", "Del"};
 
 
+/* Represents a task Name.
+ * Is usually stored in memory that can only be accessed on aligned 32bit.
+ */
 class Name
   {
   public:
-    inline Name() { words[0] = 0;}
-    inline Name(const char *name)
-      {
-      for (int i = 0; i < NAMELEN/4; ++i)
-        words[i] = 0;
-      auto len=strlen(name);
-      if (len >= NAMELEN)
-        len = NAMELEN-1;
-      // This gets stored in memory that can only be accessed as whole 32bit values.
-      // Setting using standard pointer operations can cause errors.
-      int i;
-      for (i = 0; i < len; ++i)
-        {
-        char ch = name[i];
-        set(i,ch);
-        if (!ch) break;
-        }
-      set(i, '\0');
-      }
+    Name() { clear(); }
+    Name(const char *name);
+
     inline Name(const Name& name)
       {
       for (int i = 0; i < NAMELEN/4; ++i)
         words[i] = name.words[i];
-      bytes[NAMELEN-1] = '\0';
+      clear_mark();
       }
+
+    void clear()
+      {
+      for (int i = 0; i < NAMELEN/4; ++i)
+        words[i] = 0;
+      }
+
     inline bool operator==(const Name& a) const
       {
-      for (int i = 0; i < NAMELEN/4 - 1; ++i)
+      for (int i = 0; i < ((NAMELEN/4)-1); ++i)
         if (a.words[i] != words[i]) return false;
-      if (a.words[NAMELEN/4-1] != (words[NAMELEN/4-1] & 0x7FFFFFFF)) return false;
-      return true;
+      return (a.words[(NAMELEN/4)-1]& 0x7FFFFFFF) == (words[(NAMELEN/4)-1] & 0x7FFFFFFF);
       }
-    inline char operator[](int i) const { return (words[i/4] >> ((i & 3) * 8)) & 0xFF; }
+    char operator[](int i) const
+      {
+      return ((words[i/4] >> ((i & 3) * 8)) & 0xFF);
+      }
     inline void set(int i, char c)
       {
-      words[i/4] &= ~(0xFF << ((i & 3) * 8));
-      words[i/4] |= c << ((i & 3) * 8);
+      int div = i/4;
+      int bit = (i%4) * 8;
+      uint32_t &word = words[div];
+      word &= ~(0xFF << bit);
+      word |= c << bit;
+      }
+    inline bool marked() const // High bit of final byte is marked.
+      {
+      return (words[(NAMELEN/4)-1] & 0x80000000 ) != 0;
+      }
+    inline void mark() 
+      { 
+      words[(NAMELEN/4)-1] |= 0x80000000 ;
+      }
+    void mark_with(char mark_ch)
+      {
+        int j = 0;
+        for ( ; j < NAMELEN-2; ++j)
+          {
+          char ch = (*this)[j];
+          if (ch == mark_ch) return;
+          if (!ch) break;
+          }
+        set(j++, mark_ch);
+        set(j, '\0');
+      }
+    inline void clear_mark()
+      {
+      words[(NAMELEN/4)-1] &= 0x00FFFFFF;
       }
     Name &operator=(const Name& rhs);
-    Name &operator=(const char *rhs);
+    Name &operator=(const char* rhs);
 
-  public:
-    union
+    // This function should only be called on a stack copy of the object.
+    inline const char *c_str() const { return reinterpret_cast<const char *>(words);}
+
+    int length() const
       {
-      char bytes[NAMELEN];
-      uint32_t words[NAMELEN/4];
-      };
+      int res = 0;
+      uint32_t word = 0;
+      int i = 0;
+      for (; i< (NAMELEN/4)-1; ++i)
+        {
+        uint32_t thisword = words[i];
+        if (!thisword)
+          break;
+        word = thisword;
+        res += 4;
+        }
+      if (i == (NAMELEN/4)-1)
+        {
+        uint32_t thisword = words[i] and 0x7FFFFFFF;
+        if (thisword)
+          {
+          word = thisword;
+          res+=4;
+          }
+        }
+
+      for (; word & 0xff; word >>= 8)
+        ++res;
+      return res;
+      }
+ 
+    std::string str() const
+      {
+      std::string res;
+      int len = length();
+      res.reserve(len+1);
+      for (int i = 0 ; i< len; ++i)
+        res+= (*this)[i];
+      res += '\0';
+      return res;
+      }
+  private:
+    uint32_t words[NAMELEN/4];
   };
+
+Name::Name(const char *name)
+  { 
+  clear();
+  if (!name || !*name)
+    return;
+
+  auto len=strlen(name);
+  if (len >= NAMELEN)
+    len = NAMELEN-1;
+  // This gets stored in memory that can only be accessed as whole 32bit values.
+  // Setting using standard pointer operations can cause errors.
+  for (int i = 0; i < len; ++i)
+    {
+    char ch = name[i];
+    if (!ch) break;
+    set(i,ch);
+    }
+  clear_mark();
+  }
 
 Name &Name::operator=(const Name& rhs)
   {
   for (int i = 0; i < NAMELEN/4; ++i)
     words[i] = rhs.words[i];
+  clear_mark();
   return *this;
   }
+
 Name &Name::operator=(const char *rhs)
   {
-  for (int i = 0; i < NAMELEN/4; ++i)
-    words[i] = 0;
-  /*
-  strncpy(bytes, rhs, NAMELEN-1);
-  bytes[NAMELEN-1] = '\0';
-  */
-  auto len=strlen(rhs);
-  if (len >= NAMELEN)
-    len = NAMELEN-1;
-  int i;
-  for (i = 0; i < len; ++i)
+  clear();
+  if (!rhs || !*rhs)
+    return *this;
+  for (int i = 0; i < NAMELEN-1; ++i)
     {
     char ch = rhs[i];
-    set(i,ch);
     if (!ch) break;
+    set(i,ch);
     }
-  set(i, '\0');
   return *this;
   }
 
@@ -260,18 +334,18 @@ class TaskMap
       map[i].name = nm;
       return true;
       }
-    bool find(TaskHandle_t taskid, Name& name) const
+    bool find(TaskHandle_t taskid, std::string& name) const
       {
       for (int i = 0; i < count; ++i)
         {
         if (map[i].id == taskid)
           {
-          name = map[i].name;
+          name = map[i].name.str();
           return true;
           }
         }
-      sprintf(name.bytes, "%08X*", (unsigned int)taskid);
-      name.bytes[NAMELEN-1] = 0x80;
+      auto str = string_format("%08X*", (unsigned int)taskid);
+      name = str;
       return false;
       }
     TaskHandle_t find(const Name& name) const
@@ -282,7 +356,7 @@ class TaskMap
           return map[i].id;
         }
       char* end;
-      TaskHandle_t task = (TaskHandle_t)strtoul(name.bytes, &end, 16);
+      TaskHandle_t task = (TaskHandle_t)strtoul(name.c_str(), &end, 16);
       if (*end == '\0')
         return task;
       return NOT_FOUND;
@@ -291,15 +365,9 @@ class TaskMap
       {
       for (int i = 0; i < count; ++i)
         {
-        int j = 0;
-        for ( ; j < NAMELEN-2; ++j)
-          {
-          if (map[i].name[j] == '*' || map[i].name[j] == '\0')
-            break;
-          }
-        map[i].name.set(j++, '*');
-        map[i].name.set(j, '\0');
-        map[i].name.words[NAMELEN/4-1] |= 0x80000000;
+        Name &nm = map[i].name;
+        nm.mark_with('*');
+        nm.mark();
         }
       taskstatus_cnt = uxTaskGetSystemState(taskstatus, MAX_TASKS, &totalruntime);
       taskstatus_time = xTaskGetTickCount() / configTICK_RATE_HZ;
@@ -315,7 +383,7 @@ class TaskMap
         {
         if (map[i].id == taskid)
           {
-          if (map[i].name.words[NAMELEN/4-1] > 0)
+          if (map[i].name.marked()) //  || map[i].name.length() > 12) <-- the original logic implied this
             return false;
           for (++i ; i < count; ++i)
             {
@@ -331,8 +399,8 @@ class TaskMap
       {
       for (int i = 0; i < count; ++i)
         {
-        Name name = map[i].name;
-        ::printf("taskmap %d %p %.15s\n", i, map[i].id, name.bytes);
+        auto name = map[i].name.str();
+        ::printf("taskmap %d %p %.15s\n", i, map[i].id, name.c_str());
         }
       }
 
@@ -465,7 +533,7 @@ static void print_blocks(OvmsWriter* writer, TaskHandle_t task, bool leaks)
   {
   int count = 0, total = 0, size = 0;;
   bool separate = false;
-  Name name;
+  std::string name;
   TaskMap* tm = TaskMap::instance();
   char pbuf[32];
   tm->find(task, name);
@@ -479,7 +547,7 @@ static void print_blocks(OvmsWriter* writer, TaskHandle_t task, bool leaks)
         break;
     if (j == numafter)
       {
-      writer->printf("- t=%.15s s=%4" PRId32 " a=%p\n", name.bytes,
+      writer->printf("- t=%.15s s=%4" PRId32 " a=%p\n", name.c_str(),
         before[i].size, before[i].address);
       ++count;
       }
@@ -510,7 +578,7 @@ static void print_blocks(OvmsWriter* writer, TaskHandle_t task, bool leaks)
         for (int pi=0; pi<32; pi++)
           pbuf[pi] = isprint(((char*)p)[pi]) ? ((char*)p)[pi] : '.';
         writer->printf("  t=%.15s s=%4" PRId32 " a=%p  %08X %08X %08X %08X %08X %08X %08X %08X | %-32.32s\n",
-          name.bytes, after[i].size, p, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], pbuf);
+          name.c_str(), after[i].size, p, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], pbuf);
         }
       size += after[i].size;
       ++count;
@@ -520,7 +588,7 @@ static void print_blocks(OvmsWriter* writer, TaskHandle_t task, bool leaks)
     {
     separate = true;
     if (leaks)
-      writer->printf("  t=%.15s s=%4d in %d blocks still allocated\n", name.bytes, size, count);
+      writer->printf("  t=%.15s s=%4d in %d blocks still allocated\n", name.c_str(), size, count);
     }
   total += count;
   size = 0;
@@ -546,14 +614,14 @@ static void print_blocks(OvmsWriter* writer, TaskHandle_t task, bool leaks)
         for (int pi=0; pi<32; pi++)
           pbuf[pi] = isprint(((char*)p)[pi]) ? ((char*)p)[pi] : '.';
         writer->printf("+ t=%.15s s=%4" PRId32 " a=%p  %08X %08X %08X %08X %08X %08X %08X %08X | %-32.32s\n",
-          name.bytes, after[i].size, p, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], pbuf);
+          name.c_str(), after[i].size, p, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], pbuf);
         }
       size += after[i].size;
       ++count;
       }
     }
   if (numbefore == 0 && leaks && count)
-    writer->printf("  t=%.15s s=%d in %d blocks allocated\n", name.bytes, size, count);
+    writer->printf("  t=%.15s s=%d in %d blocks allocated\n", name.c_str(), size, count);
   total += count;
   if (total)
     writer->printf("============================\n");
@@ -721,10 +789,10 @@ static void module_memory(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, i
             "   +/- DRAM D/IRAM   IRAM SPIRAM\n");
           first = false;
           }
-        Name name("NoTaskMap");
+        std::string name("NoTaskMap");
         if (tm)
           tm->find((*changes).Task(i), name);
-        writer->printf("%-15.15s %7d%7d%7d%7d    %+7d%+7d%+7d%+7d\n", name.bytes,
+        writer->printf("%-15.15s %7d%7d%7d%7d    %+7d%+7d%+7d%+7d\n", name.c_str(),
           (*changes).After(i, DRAM), (*changes).After(i, D_IRAM),
           (*changes).After(i, IRAM), (*changes).After(i, SPIRAM),
           change[DRAM], change[D_IRAM], change[IRAM], change[SPIRAM]);
@@ -775,7 +843,6 @@ static void module_memory(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, i
   numbefore = numafter;
   }
 
-
 static void module_tasks(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, int argc, const char* const* argv)
   {
   OvmsMutexLock lock(&taskstatus_mutex);
@@ -824,12 +891,16 @@ static void module_tasks(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, in
           heap32bit = (*changes).After(k, IRAM);
           heapspi = (*changes).After(k, SPIRAM);
           }
-        uint32_t total = (uint32_t)taskstatus[i].pxStackBase >> 16;
-        uint32_t used = total - ((uint32_t)taskstatus[i].pxStackBase & 0xFFFF);
 
 #if ESP_IDF_VERSION_MAJOR >= 5
+        // TODO The old values seem wrong
+        uint32_t total = (uint32_t)taskstatus[i].pxStackBase >> 16;
+        uint32_t used = 0;
+
         int core = xTaskGetCoreID(taskstatus[i].xHandle);
 #else
+        uint32_t total = (uint32_t)taskstatus[i].pxStackBase >> 16;
+        uint32_t used = total - ((uint32_t)taskstatus[i].pxStackBase & 0xFFFF);
         int core = xTaskGetAffinity(taskstatus[i].xHandle);
 #endif
         uint32_t runtime = taskstatus[i].ulRunTimeCounter - last_runtime[taskstatus[i].xTaskNumber];
