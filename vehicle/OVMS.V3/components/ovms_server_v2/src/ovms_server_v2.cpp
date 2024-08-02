@@ -178,7 +178,9 @@ bool OvmsServerV2ReaderFilterCallback(OvmsNotifyType* type, const char* subtype)
     return false;
   }
 
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 11, 0)
+static void OvmsServerV2MongooseCallback(struct mg_connection *nc, int ev, void *p)
+#elif MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
 static void OvmsServerV2MongooseCallback(struct mg_connection *nc, int ev, void *p, void *fn_data)
 #else /* MG_VERSION_NUMBER */
 static void OvmsServerV2MongooseCallback(struct mg_connection *nc, int ev, void *p)
@@ -1045,9 +1047,15 @@ void OvmsServerV2::Connect()
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
     struct mg_tls_opts opts;
     memset(&opts, 0, sizeof(opts));
+#if MG_VERSION_NUMBER > MG_VERSION_VAL(7,11, 0)
+    opts.ca = mg_str(MyOvmsTLS.GetTrustedList());
+    opts.name = mg_str(m_server.c_str());
+#else
     opts.ca = MyOvmsTLS.GetTrustedList();
     opts.srvname = mg_str(m_server.c_str());
     mg_tls_init(m_mgconn, &opts);
+#endif
+
 #else /* MG_VERSION_NUMBER */
     opts.ssl_ca_cert = MyOvmsTLS.GetTrustedList();
     opts.ssl_server_name = m_server.c_str();

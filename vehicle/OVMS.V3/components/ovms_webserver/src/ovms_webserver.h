@@ -598,7 +598,9 @@ class OvmsWebServer : public ExternalRamAllocated, MongooseClient
     ~OvmsWebServer();
 
   public:
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 11, 0)
+    static void EventHandler(mg_connection *nc, int ev, void *p);
+#elif MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
     static void EventHandler(mg_connection *nc, int ev, void *p, void *fn_data);
 #else /* MG_VERSION_NUMBER */
     static void EventHandler(mg_connection *nc, int ev, void *p);

@@ -217,8 +217,8 @@ void OvmsWebServer::NetManInit(std::string event, void* data)
     ESP_LOGI(TAG, "Binding to port 443 (https)");
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
     nc = mg_http_listen(mgr, ":443", EventHandler, NULL);
-    opts.cert = "/store/tls/webserver.crt";
-    opts.certkey = "/store/tls/webserver.key";
+    opts.cert = mg_str("/store/tls/webserver.crt");
+    opts.key = mg_str("/store/tls/webserver.key");
 #else /* MG_VERSION_NUMBER */
     bind_opts.ssl_cert = "/store/tls/webserver.crt";
     bind_opts.ssl_key = "/store/tls/webserver.key";
@@ -593,7 +593,9 @@ PageResult_t OvmsWebServer::PluginCallback(PageEntry_t& p, PageContext_t& c, con
 /**
  * EventHandler: this is the mongoose main event handler.
  */
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 11, 0)
+void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p)
+#elif MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
 void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p, void *fn_data)
 #else /* MG_VERSION_NUMBER */
 void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p)

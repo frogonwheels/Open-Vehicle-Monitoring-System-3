@@ -114,8 +114,13 @@ bool OvmsNetHttpAsyncClient::Request(std::string url, const char* method, double
   if (m_tls)
     {
     #ifdef CONFIG_MG_ENABLE_SSL
+      #if MG_VERSION_NUMBER > MG_VERSION_VAL(7,11, 0)
+      opts.ca = mg_str(MyOvmsTLS.GetTrustedList());
+      opts.name = mg_str(m_server.c_str());
+      #else
       opts.ca = MyOvmsTLS.GetTrustedList();
       opts.srvname = mg_str(m_server.c_str());
+      #endif
     #else
       ESP_LOGE(TAG, "OvmsNetHttpAsyncClient: SSL support disabled");
       return false;

@@ -108,7 +108,7 @@ void OvmsCanLogUdpClientInit::NetManStop(std::string event, void* data)
   if (MyCanLogUdpClient) MyCanLogUdpClient->Close();
   }
 
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0) && MG_VERSION_NUMBER < MG_VERSION_VAL(7, 9, 0)
 static void tcMongooseHandler(struct mg_connection *nc, int ev, void *p, void *fn_data)
 #else /* MG_VERSION_NUMBER */
 static void tcMongooseHandler(struct mg_connection *nc, int ev, void *p)

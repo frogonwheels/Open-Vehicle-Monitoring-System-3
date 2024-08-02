@@ -68,13 +68,129 @@ bool OvmsServerV3ReaderFilterCallback(OvmsNotifyType* type, const char* subtype)
     return false;
   }
 
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if 0 // #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 12, 0)
+static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void *ev_data)
+  {
+  switch (ev)
+    {
+    case MG_EV_OPEN: break;
+    case MG_EV_ERROR:
+      {
+        const char *err_msg = static_cast<const char *>(ev_data);
+        ESP_LOGV(TAG, "Mongoose V3 Error: %s", err_msg);
+        // Connection failed
+        ESP_LOGW(TAG, "Connection failed");
+        if (MyOvmsServerV3)
+          {
+          StandardMetrics.ms_s_v3_connected->SetValue(false);
+          StandardMetrics.ms_s_v3_peers->SetValue(0);
+          MyOvmsServerV3->SetStatus("Error: Connection failed", true, OvmsServerV3::WaitReconnect);
+          MyOvmsServerV3->m_connretry = 60;
+          }
+      } break;
+    case MG_EV_CONNECT:
+      {
+      ESP_LOGV(TAG, "OvmsServerV3MongooseCallback(MG_EV_CONNECT");
+        {
+        // Successful connection
+        ESP_LOGI(TAG, "Connection successful");
+#if CONFIG_MG_ENABLE_SSL
+        if (m_tls)
+          {
+          struct mg_tls_opts tlsopts =
+            {
+            .ca = mg_str(MyOvmsTLS.GetTrustedList());
+            .srvname = mg_str_n(m_server.c_str(), m_serger.length());
+            };
+          mg_tls_init(m_mgconn, &tlsopts);
+          }
+#endif
+        }
+      }
+      break;
+    case MG_EV_MQTT_OPEN:
+      {
+      ESP_LOGV(TAG, "OvmsServerV3MongooseCallback(MG_EV_MQTT_OPEN)");
+      // struct mg_mqtt_message *msg = (struct mg_mqtt_message *) ev_data;
+
+      if (MyOvmsServerV3)
+        {
+        MyOvmsServerV3->m_sendall = true;
+        MyOvmsServerV3->m_notify_info_pending = true;
+        MyOvmsServerV3->m_notify_error_pending = true;
+        MyOvmsServerV3->m_notify_alert_pending = true;
+        MyOvmsServerV3->m_notify_data_pending = true;
+        MyOvmsServerV3->m_notify_data_waitcomp = 0;
+        MyOvmsServerV3->m_notify_data_waittype = NULL;
+        MyOvmsServerV3->m_notify_data_waitentry = NULL;
+        StandardMetrics.ms_s_v3_connected->SetValue(true);
+        MyOvmsServerV3->SetStatus("OVMS V3 MQTT login successful", false, OvmsServerV3::Connected);
+        }
+      // TODO Could do pubs/subs here.
+
+      break;
+      }
+    case MG_EV_MQTT_MSG:
+      {
+      struct mg_mqtt_message *mm = (struct mg_mqtt_message *) ev_data;
+      switch (mm->cmd)
+        {
+        case MQTT_CMD_PUBLISH:
+          {
+          // TODO - Start timeout and wait for PUBREL to confirm
+          ESP_LOGV(TAG, "OvmsServerV3MongooseCallback(MG_EV_MQTT_PUBLISH)");
+          std::string msg_topic(mm->topic.ptr, mm->topic.len);
+          std::string msg_payload(mm->data.ptr, mm->data.len);
+          ESP_LOGI(TAG, "Incoming message %s: %s", msg_topic.c_str(), msg_payload.c_str());
+          if (MyOvmsServerV3)
+            {
+            MyOvmsServerV3->IncomingMsg(msg_topic, msg_payload);
+            }
+          }
+          break;
+        }
+      /*
+      MG_INFO(("%lu RECEIVED %.*s <- %.*s", c->id, (int) mm->data.len,
+            mm->data.ptr, (int) mm->topic.len, mm->topic.ptr));
+            */
+      }
+      break;
+    case MG_EV_MQTT_CMD:
+      {
+      struct mg_mqtt_message *mm = (struct mg_mqtt_message *) ev_data;
+      switch (mm->cmd)
+        {
+        case MQTT_CMD_PUBREL:
+          {
+          break;
+          }
+        }
+      } break;
+    case MG_EV_CLOSE:
+      ESP_LOGV(TAG, "OvmsServerV3MongooseCallback(MG_EV_CLOSE)");
+      if (MyOvmsServerV3)
+        {
+        MyOvmsServerV3->Disconnect();
+        MyOvmsServerV3->m_connretry = 60;
+        }
+      break;
+    default:
+      break;
+    }
+  }
+#else /* MG_VERSION_NUMBER 7.8 */
+
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 10, 0)
+static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void *p)
+#elif MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
 static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void *p, void *fn_data)
 #else /* MG_VERSION_NUMBER */
 static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void *p)
 #endif /* MG_VERSION_NUMBER */
   {
+#if MG_VERSION_NUMBER < MG_VERSION_VAL(7, 0, 0)
   struct mg_mqtt_message *msg = (struct mg_mqtt_message *) p;
+#endif
   switch (ev)
     {
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
@@ -100,7 +216,12 @@ static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void 
 #if CONFIG_MG_ENABLE_SSL
         struct mg_tls_opts opts;
         memset(&opts, 0, sizeof(opts));
+#if MG_VERSION_NUMBER > MG_VERSION_VAL(7,11, 0)
+        opts.ca = mg_str(MyOvmsTLS.GetTrustedList());
+        opts.name = mg_str(MyOvmsServerV3->m_server.c_str());
+#else
         opts.ca = MyOvmsTLS.GetTrustedList();
+#endif
         mg_tls_init(nc, &opts);
 #else
         ESP_LOGE(TAG, "mg_connect(%s) failed: SSL support disabled", MyOvmsServerV3->m_server.c_str());
@@ -133,6 +254,7 @@ static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void 
     case MG_EV_MQTT_MSG:  // MQTT PUBLISH received        struct mg_mqtt_message *
       {
       // When we get echo response, print it
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
       struct mg_mqtt_message *mm = (struct mg_mqtt_message *) p;
       MG_INFO(("%lu RECEIVED %.*s <- %.*s", nc->id, (int) mm->data.len,
                mm->data.ptr, (int) mm->topic.len, mm->topic.ptr));
@@ -140,6 +262,7 @@ static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void 
       break;
     case MG_EV_MQTT_CMD:  // MQTT low-level command       struct mg_mqtt_message *
       {
+      struct mg_mqtt_message *msg = (struct mg_mqtt_message *) p;
       switch (msg->cmd)
         {
         // case MQTT_CMD_CONNACK:
@@ -401,6 +524,7 @@ static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void 
       }
     }
   }
+#endif /* MG_VERSION_NUMBER */
 
 
 OvmsServerV3::OvmsServerV3(const char* name)

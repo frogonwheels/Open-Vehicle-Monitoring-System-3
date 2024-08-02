@@ -57,7 +57,7 @@ static const char newline = '\n';
 
 OvmsTelnet MyTelnet __attribute__ ((init_priority (8300)));
 
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0) && MG_VERSION_NUMBER < MG_VERSION_VAL(7, 9, 0)
 static void MongooseHandler(struct mg_connection *nc, int ev, void *p, void *fn_data)
 #else /* MG_VERSION_NUMBER */
 static void MongooseHandler(struct mg_connection *nc, int ev, void *p)

@@ -279,7 +279,7 @@ size_t Pushover::IncomingData(uint8_t* data, size_t len)
   }
 
 
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0) && MG_VERSION_NUMBER < MG_VERSION_VAL(7, 9, 0)
 static void PushoverMongooseCallback(struct mg_connection *nc, int ev, void *p, void *fn_data)
 #else /* MG_VERSION_NUMBER */
 static void PushoverMongooseCallback(struct mg_connection *nc, int ev, void *p)
@@ -417,7 +417,11 @@ bool Pushover::SendMessageOpt( const std::string user_key, const std::string tok
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
   struct mg_tls_opts opts;
   memset(&opts, 0, sizeof(opts));
+#if MG_VERSION_NUMBER > MG_VERSION_VAL(7,11, 0)
+  opts.ca = mg_str(MyOvmsTLS.GetTrustedList());
+#else
   opts.ca = MyOvmsTLS.GetTrustedList();
+#endif
   if ((m_mgconn = mg_connect(mgr, _server.c_str(), PushoverMongooseCallback, NULL)) == NULL)
 #else /* MG_VERSION_NUMBER */
 

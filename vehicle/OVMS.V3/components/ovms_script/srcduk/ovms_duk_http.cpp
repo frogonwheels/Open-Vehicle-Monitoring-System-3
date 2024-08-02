@@ -106,7 +106,7 @@ class DuktapeHTTPRequest : public DuktapeObject, MongooseClient
     bool StartRequest();
 
   public:
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0) && MG_VERSION_NUMBER < MG_VERSION_VAL(7, 9, 0)
     static void MongooseCallbackEntry(struct mg_connection *nc, int ev, void *ev_data, void *fn_data);
     void MongooseCallback(struct mg_connection *nc, int ev, void *ev_data, void *fn_data);
 #else /* MG_VERSION_NUMBER */
@@ -260,7 +260,6 @@ bool DuktapeHTTPRequest::StartRequest()
     return false;
     }
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-  struct mg_tls_opts opts = {};
 #else /* MG_VERSION_NUMBER */
 
   struct mg_connect_opts opts = {};
@@ -350,8 +349,13 @@ duk_ret_t DuktapeHTTPRequest::Create(duk_context *ctx)
   request->Push(ctx);
   return 1;
   }
-
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 10, 0)
+void DuktapeHTTPRequest::MongooseCallbackEntry(struct mg_connection *nc, int ev, void *ev_data)
+  {
+  DuktapeHTTPRequest* me = (DuktapeHTTPRequest*)nc->fn_data;
+  if (me) me->MongooseCallback(nc, ev, ev_data);
+  }
+#elif MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
 void DuktapeHTTPRequest::MongooseCallbackEntry(struct mg_connection *nc, int ev, void *ev_data, void *fn_data)
   {
   DuktapeHTTPRequest* me = (DuktapeHTTPRequest*)fn_data;
@@ -365,7 +369,7 @@ void DuktapeHTTPRequest::MongooseCallbackEntry(struct mg_connection *nc, int ev,
   }
 #endif /* MG_VERSION_NUMBER */
 
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0) && MG_VERSION_NUMBER < MG_VERSION_VAL(7, 9, 0)
 void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void *ev_data, void *fn_data)
 #else /* MG_VERSION_NUMBER */
 void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void *ev_data)

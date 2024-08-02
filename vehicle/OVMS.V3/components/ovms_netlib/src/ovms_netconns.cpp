@@ -38,7 +38,7 @@ static const char *TAG = "ovms-net";
 // OvmsMongooseWrapper
 ////////////////////////////////////////////////////////////////////////////////
 
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0) && MG_VERSION_NUMBER < MG_VERSION_VAL(7, 9, 0)
 static void OvmsMongooseWrapperCallback(struct mg_connection *nc, int ev, void *ev_data, void *fn_data)
 #else /* MG_VERSION_NUMBER */
 static void OvmsMongooseWrapperCallback(struct mg_connection *nc, int ev, void *ev_data)
@@ -113,13 +113,13 @@ void OvmsNetTcpClient::Mongoose(struct mg_connection *nc, int ev, void *ev_data)
       {
         *(uint64_t *) nc->data = (uint64_t)(mg_millis() + m_timeout);
       } else {
-        *(uint64_t *) nc->data = NULL;
+        *(uint64_t *) nc->data = 0;
       }
       break;
       }
     case MG_EV_POLL:
       {
-      if (*(uint64_t *) nc->data != NULL)
+      if (*(uint64_t *) nc->data != 0)
       {
         if ((mg_millis() > *(uint64_t *) nc->data) &&
             (nc->is_connecting || nc->is_resolving))
