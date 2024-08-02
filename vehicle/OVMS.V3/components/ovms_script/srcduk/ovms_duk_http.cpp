@@ -260,6 +260,7 @@ bool DuktapeHTTPRequest::StartRequest()
     return false;
     }
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  // struct mg_tls_opts opts = {};
 #else /* MG_VERSION_NUMBER */
 
   struct mg_connect_opts opts = {};

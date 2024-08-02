@@ -77,14 +77,20 @@
     #define MG_SSL_IF MG_SSL_IF_MBEDTLS
     #define MG_SSL_MBED_DUMMY_RANDOM 1
     #define MG_SSL_IF_MBEDTLS_FREE_CERTS 1
+
+    // Newer version defines.
+    #define MG_TLS MG_TLS_MBED
   #endif // CONFIG_MG_SSL_IF_MBEDTLS
 
   #ifdef CONFIG_MG_SSL_IF_WOLFSSL
     #define MG_SSL_IF MG_SSL_IF_OPENSSL
+    // Newer version defines.
+    #define MG_TLS MG_TLS_OPENSSL
   #endif // CONFIG_MG_SSL_IF_WOLFSSL
 
   //#define CS_ENABLE_DEBUG
-
+#else
+  #define MG_TLS MG_TLS_NONE
 #endif
 
 // Override memory allocation macros in mongoose.c

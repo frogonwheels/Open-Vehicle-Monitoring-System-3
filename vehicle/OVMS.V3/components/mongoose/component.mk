@@ -30,12 +30,22 @@ $(COMPONENT_PATH)/include/mg_version.h: $(COMPONENT_PATH)/mongoose/mongoose.h
 COMPONENT_ADD_INCLUDEDIRS := include mongoose src
 CFLAGS += -DMG_ENABLE_LINES  # Only for Mongoose >= 7.0
 CFLAGS += -DMG_ENABLE_LWIP   # Only for Mongoose >= 7.0
+CFLAGS += -DMG_LOCALS
 ifdef CONFIG_MG_SSL_IF_WOLFSSL
-COMPONENT_PRIV_INCLUDEDIRS := ../wolfssl ../wolfssl/wolfssl
-COMPONENT_EXTRA_INCLUDES := ${IDF_PATH}/components/freertos/include/freertos
-endif
+COMPONENT_PRIV_INCLUDEDIRS := ../wolfssl ../wolfssl/wolfssl/wolfssl ../wolfssl/wolfssl 
+COMPONENT_EXTRA_INCLUDES := ${IDF_PATH}/components/freertos/include/freertos ${IDF_PATH}/components/wolfssl/wolfssl/wolfssl 
+	CFLAGS += -DMG_TLS=2 # MG_TLS_OPENSSL
+else
 ifdef CONFIG_MG_SSL_IF_MBEDTLS
-CFLAGS += -DMG_ENABLE_MBEDTLS=1  # Only for Mongoose >= 7.0
+	CFLAGS += -DMG_ENABLE_MBEDTLS=1  # Only for Mongoose >= 7.0
+	CFLAGS += -DMG_TLS=1 # MG_TLS_MBED for Mongoose >= 7.9
+else
+ifdef CONFIG_MG_ENABLE_SSL
+	CFLAGS += -DMG_TLS=3 # MG_TLS_BUILTIN for Mongoose >= 7.9
+else
+	CFLAGS += -DMG_TLS=0 # MG_TLS_NONE for Mongoose >= 7.9
+endif
+endif
 endif
 COMPONENT_SRCDIRS := mongoose src
 COMPONENT_SUBMODULES := mongoose

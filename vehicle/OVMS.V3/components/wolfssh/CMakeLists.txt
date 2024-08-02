@@ -16,4 +16,5 @@ idf_component_register(SRCS ${srcs}
 if (CONFIG_OVMS_SC_GPL_WOLF)
   component_compile_definitions(WOLFSSL_USER_SETTINGS)
   component_compile_options("-Wno-maybe-uninitialized")
+
 endif ()

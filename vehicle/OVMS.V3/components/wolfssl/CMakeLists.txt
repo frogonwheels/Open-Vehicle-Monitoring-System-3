@@ -11,6 +11,9 @@ if (CONFIG_OVMS_SC_GPL_WOLF)
   file(GLOB_RECURSE EXCLUDE_ASM ${CMAKE_SOURCE_DIR} "wolfssl/wolfcrypt/src/*.S")
   message(STATUS "wolfssl : EXCLUDE_ASM = ${EXCLUDE_ASM}")
 
+
+  set(COMPONENT_ADD_INCLUDEDIRS "port" "wolfssl" "wolfssl/wolfssl")
+
   list(APPEND include_dirs "port" "wolfssl" "wolfssl/wolfssl")
   list(APPEND srcdirs "wolfssl/src/"
                       "wolfssl/wolfcrypt/src"

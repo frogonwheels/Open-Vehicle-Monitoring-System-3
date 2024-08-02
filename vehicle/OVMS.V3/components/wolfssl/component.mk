@@ -8,7 +8,7 @@
 #
 
 ifdef CONFIG_OVMS_SC_GPL_WOLF
-COMPONENT_ADD_INCLUDEDIRS := port wolfssl
+COMPONENT_ADD_INCLUDEDIRS := port wolfssl wolfssl/wolfssl
 COMPONENT_EXTRA_INCLUDES := ${IDF_PATH}/components/freertos/include/freertos
 COMPONENT_ADD_LDFLAGS = -Wl,--whole-archive -l$(COMPONENT_NAME) -Wl,--no-whole-archive
 COMPONENT_SRCDIRS := wolfssl/src wolfssl/wolfcrypt/src wolfssl/wolfcrypt/src/port/Espressif
