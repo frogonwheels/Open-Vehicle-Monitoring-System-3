@@ -448,14 +448,15 @@ TaskHandle_t TaskGetHandle(const char *name)
   {
   TaskHandle_t res = 0;
   TaskStatus_t* pxTaskStatusArray;
-  volatile UBaseType_t uxArraySize, x;
+  volatile UBaseType_t uxArraySize;
+  UBaseType_t x;
 
   uxArraySize = uxTaskGetNumberOfTasks();
   pxTaskStatusArray = (TaskStatus_t*)pvPortMalloc(uxArraySize * sizeof(TaskStatus_t));
   if (pxTaskStatusArray != NULL)
     {
     uxArraySize = uxTaskGetSystemState(pxTaskStatusArray, uxArraySize, NULL);
-    for (x = 0; x < uxArraySize; x++)
+    for (x = 0; x < uxArraySize; ++x)
       {
       if (strcmp(pxTaskStatusArray[x].pcTaskName, name) == 0)
         {
