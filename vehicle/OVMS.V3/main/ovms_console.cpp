@@ -50,15 +50,17 @@ char ** Complete (microrl_t* rl, int argc, const char * const * argv, int *commo
   }
 
 OvmsConsole::OvmsConsole()
-  : OvmsShell(COMMAND_RESULT_VERBOSE)
+  : OvmsShell(COMMAND_RESULT_VERBOSE),
+  m_ready(false),
+  m_queue(nullptr),
+  m_deferred(nullptr),
+  m_discarded(0),
+  m_state(AT_PROMPT),
+  m_lost(0),
+  m_acked(0)
   {
-  m_ready = false;
   m_closing = false;
   m_queue = NULL;
-  m_deferred = NULL;
-  m_discarded = 0;
-  m_state = AT_PROMPT;
-  m_lost = m_acked = 0;
   // Notes:
   //  - The main event queue gets created by the console sub class differently depending on the device.
   //  - The deferred event queue gets created & deleted as needed when log messages are received
@@ -198,7 +200,7 @@ void OvmsConsole::Service()
     }
   }
 
-void OvmsConsole::Poll(portTickType ticks, QueueHandle_t &queue)
+void OvmsConsole::Poll(portTickType ticks, QueueHandle_t queue)
   {
   Event event;
 
