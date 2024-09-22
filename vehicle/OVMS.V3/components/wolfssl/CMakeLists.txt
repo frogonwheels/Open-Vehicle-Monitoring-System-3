@@ -11,7 +11,7 @@ if (CONFIG_OVMS_SC_GPL_WOLF)
   file(GLOB_RECURSE EXCLUDE_ASM ${CMAKE_SOURCE_DIR} "wolfssl/wolfcrypt/src/*.S")
   message(STATUS "wolfssl : EXCLUDE_ASM = ${EXCLUDE_ASM}")
 
-  list(APPEND include_dirs "port" "wolfssl")
+  list(APPEND include_dirs "port" "wolfssl" "wolfssl/wolfssl")
   list(APPEND srcdirs "wolfssl/src/"
                       "wolfssl/wolfcrypt/src"
                       "wolfssl/wolfcrypt/src/port/Espressif/"
@@ -42,7 +42,7 @@ idf_component_register(SRCS ${srcs}
                        WHOLE_ARCHIVE)
 
 if (CONFIG_OVMS_SC_GPL_WOLF)
-  component_compile_definitions("WOLFSSL_USER_SETTINGS")
+  component_compile_definitions("WOLFSSL_USER_SETTINGS" "WOLFSSL_CERT_GEN")
   component_compile_options("-Wno-cpp" "-Wno-char-subscripts")
   set_source_files_properties(wolfssl/src/ssl.c PROPERTIES COMPILE_FLAGS "-Wno-format-truncation -Wno-char-subscripts")
   set_source_files_properties(wolfssl/wolfcrypt/src/random.c PROPERTIES COMPILE_FLAGS "-Wno-implicit-function-declaration")
