@@ -203,16 +203,18 @@ static void test_on_ping_end(esp_ping_handle_t hdl, void *args)
 void network_ping(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, int argc, const char* const* argv)
   {
   // parse hostname / IP address
-  struct sockaddr_in6 sock_addr6;
   ip_addr_t target_addr;
   memset(&target_addr, 0, sizeof(target_addr));
 
+#if LWIP_IPV6
+  struct sockaddr_in6 sock_addr6;
   if (inet_pton(AF_INET6, argv[0], &sock_addr6.sin6_addr) == 1)
     {
     /* convert ip6 string to ip6 address */
     ipaddr_aton(argv[0], &target_addr);
     }
   else
+#endif
     {
     struct addrinfo hint;
     struct addrinfo *res = NULL;
