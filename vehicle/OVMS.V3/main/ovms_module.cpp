@@ -892,15 +892,30 @@ static void module_tasks(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, in
           heapspi = (*changes).After(k, SPIRAM);
           }
 
+        uint32_t total, used, maxused;
 #if ESP_IDF_VERSION_MAJOR >= 5
-        // TODO The old values seem wrong
-        uint32_t total = (uint32_t)taskstatus[i].pxStackBase >> 16;
-        uint32_t used = 0;
+        // ESP-IDF v5 (non-SMP kernel): TaskStatus_t no longer carries the
+        // stack bounds, but the kernel TCB does (configRECORD_STACK_HIGH_ADDRESS
+        // is always enabled in v5.3), and StaticTask_t is the public mirror of
+        // the TCB layout, verified by IDF's own static asserts in
+        // freertos_tasks_c_additions.h (pxDummy1 == TCB.pxTopOfStack,
+        // pxDummy8 == TCB.pxEndOfStack). The high water mark is counted in
+        // stack words; pxTopOfStack is the saved stack pointer, i.e. an
+        // approximation of the current usage (exact for tasks that are
+        // not currently running).
+        StaticTask_t* tcb = (StaticTask_t*) taskstatus[i].xHandle;
+        uint8_t* stackbase = (uint8_t*) taskstatus[i].pxStackBase;
+        uint8_t* stackend = (uint8_t*) tcb->pxDummy8;
+        total = (uint32_t)(stackend - stackbase) + sizeof(StackType_t);
+        used = (uint32_t)(stackend - (uint8_t*) tcb->pxDummy1);
+        maxused = total - taskstatus[i].usStackHighWaterMark * sizeof(StackType_t);
 
         int core = xTaskGetCoreID(taskstatus[i].xHandle);
 #else
-        uint32_t total = (uint32_t)taskstatus[i].pxStackBase >> 16;
-        uint32_t used = total - ((uint32_t)taskstatus[i].pxStackBase & 0xFFFF);
+        // ESP-IDF v3 (OVMS fork): total & used are encoded in pxStackBase
+        total = (uint32_t)taskstatus[i].pxStackBase >> 16;
+        used = total - ((uint32_t)taskstatus[i].pxStackBase & 0xFFFF);
+        maxused = total - taskstatus[i].usStackHighWaterMark;
         int core = xTaskGetAffinity(taskstatus[i].xHandle);
 #endif
         uint32_t runtime = taskstatus[i].ulRunTimeCounter - last_runtime[taskstatus[i].xTaskNumber];
@@ -908,7 +923,7 @@ static void module_tasks(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, in
         writer->printf("%08" PRIX32 " %4u %s %-15s %5" PRIu32 " %5" PRIu32 " %5" PRIu32 " %7u%7u%7u  %c %3d %3.0f%% %3d\n",
           (uint32_t)taskstatus[i].xHandle,
           taskstatus[i].xTaskNumber, states[taskstatus[i].eCurrentState], taskstatus[i].pcTaskName,
-          used, total - taskstatus[i].usStackHighWaterMark, total, heaptotal, heap32bit, heapspi,
+          used, maxused, total, heaptotal, heap32bit, heapspi,
           (core == tskNO_AFFINITY) ? '*' : '0'+core, taskstatus[i].uxCurrentPriority,
           diff_totalruntime ? ((float) runtime / diff_totalruntime * 100) : 0.0f,
           taskstatus[i].uxBasePriority);
@@ -916,7 +931,7 @@ static void module_tasks(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, in
         writer->printf("%08" PRIX32 " %4u %s %-15s %5" PRIu32 " %5" PRIu32 " %5" PRIu32 " %7u%7u%7u  %c %3d %3.0f%% %3d/%2d\n",
           (uint32_t)taskstatus[i].xHandle,
           taskstatus[i].xTaskNumber, states[taskstatus[i].eCurrentState], taskstatus[i].pcTaskName,
-          used, total - taskstatus[i].usStackHighWaterMark, total, heaptotal, heap32bit, heapspi,
+          used, maxused, total, heaptotal, heap32bit, heapspi,
           (core == tskNO_AFFINITY) ? '*' : '0'+core, taskstatus[i].uxCurrentPriority,
           diff_totalruntime ? ((float) runtime / diff_totalruntime * 100) : 0.0f,
           taskstatus[i].uxBasePriority, taskstatus[i].uxMutexesHeld);
@@ -996,8 +1011,22 @@ static void module_tasks_data(int verbosity, OvmsWriter* writer, OvmsCommand* cm
           heap32bit = (*changes).After(k, IRAM);
           heapspi = (*changes).After(k, SPIRAM);
           }
-        uint32_t total = (uint32_t)taskstatus[i].pxStackBase >> 16;
-        uint32_t used = total - ((uint32_t)taskstatus[i].pxStackBase & 0xFFFF);
+        uint32_t total, used, maxused;
+#if ESP_IDF_VERSION_MAJOR >= 5
+        // ESP-IDF v5: real stack bounds via the StaticTask_t mirror
+        // (see module_tasks for the rationale)
+        StaticTask_t* tcb = (StaticTask_t*) taskstatus[i].xHandle;
+        uint8_t* stackbase = (uint8_t*) taskstatus[i].pxStackBase;
+        uint8_t* stackend = (uint8_t*) tcb->pxDummy8;
+        total = (uint32_t)(stackend - stackbase) + sizeof(StackType_t);
+        used = (uint32_t)(stackend - (uint8_t*) tcb->pxDummy1);
+        maxused = total - taskstatus[i].usStackHighWaterMark * sizeof(StackType_t);
+#else
+        // ESP-IDF v3 (OVMS fork): total & used are encoded in pxStackBase
+        total = (uint32_t)taskstatus[i].pxStackBase >> 16;
+        used = total - ((uint32_t)taskstatus[i].pxStackBase & 0xFFFF);
+        maxused = total - taskstatus[i].usStackHighWaterMark;
+#endif
         uint32_t runtime = taskstatus[i].ulRunTimeCounter - last_runtime[taskstatus[i].xTaskNumber];
 
         // output task info block:
@@ -1007,7 +1036,7 @@ static void module_tasks_data(int verbosity, OvmsWriter* writer, OvmsCommand* cm
         //  ,<runtime>,<handle>
         buf.printf(",%u,%-.15s,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%u,%u,%u,%" PRIu32 ",%p",
           taskstatus[i].xTaskNumber, taskstatus[i].pcTaskName, states[taskstatus[i].eCurrentState],
-          used, total - taskstatus[i].usStackHighWaterMark, total,
+          used, maxused, total,
           heaptotal, heap32bit, heapspi, runtime, taskstatus[i].xHandle);
 
         ++j;
