@@ -33,6 +33,7 @@
 static const char *TAG = "v-smarteq";
 
 #include <algorithm>
+#include "esp_idf_version.h"
 #include "vehicle_smarteq.h"
 #include "buffered_shell.h"
 #include "pcp.h"
@@ -305,8 +306,20 @@ void OvmsVehicleSmartEQ::ReCalcADCfactor(float can12V, OvmsWriter* writer) {
       }
 
     // Configure ADC
+#if ESP_IDF_VERSION_MAJOR >= 5
+    // ESP-IDF v5: use the shared adc_oneshot wrapper. The legacy adc1_* API
+    // must not be linked alongside adc_oneshot, otherwise the legacy driver
+    // aborts at startup on the detected conflict.
+    if (MyPeripherals == NULL || MyPeripherals->m_esp32adc == NULL)
+      {
+      ESP_LOGW(TAG, "Skip ADC factor recalculation (ADC not available)");
+      if (writer) writer->printf("Skip ADC factor recalculation (ADC not available)\n");
+      return;
+      }
+#else
     adc1_config_width(ADC_WIDTH_BIT_12);
     adc1_config_channel_atten(ADC1_CHANNEL_0, ADC_ATTEN_DB_11);
+#endif
     uint16_t samples_adc[ADC_SAMPLES];
 
     // Collect samples and accumulate sum in one pass (sort doesn't affect sum)
@@ -315,7 +328,18 @@ void OvmsVehicleSmartEQ::ReCalcADCfactor(float can12V, OvmsWriter* writer) {
       {
       if (writer)
         vTaskDelay(5 / portTICK_PERIOD_MS);  // only delay in interactive command task, never in Ticker context
+#if ESP_IDF_VERSION_MAJOR >= 5
+      int raw = MyPeripherals->m_esp32adc->read();
+      if (raw < 0)
+        {
+        ESP_LOGW(TAG, "Skip ADC factor recalculation (ADC read failed)");
+        if (writer) writer->printf("Skip ADC factor recalculation (ADC read failed)\n");
+        return;
+        }
+      samples_adc[i] = (uint16_t) raw;
+#else
       samples_adc[i] = adc1_get_raw(ADC1_CHANNEL_0);
+#endif
       summid += samples_adc[i];
       }
 

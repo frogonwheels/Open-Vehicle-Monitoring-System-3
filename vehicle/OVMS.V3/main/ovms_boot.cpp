@@ -49,7 +49,11 @@ static const char *TAG = "boot";
 #include "esp_private/system_internal.h"
 #endif
 #include "esp_task_wdt.h"
+#if ESP_IDF_VERSION_MAJOR >= 5
+#include "esp_adc/adc_oneshot.h"
+#else
 #include <driver/adc.h>
+#endif
 
 #include "ovms.h"
 #include "ovms_boot.h"
@@ -339,14 +343,42 @@ Boot::Boot()
       float min_12v_level = (boot_data.min_12v_level > 0) ? boot_data.min_12v_level : 0;
       if (min_12v_level > 0)
         {
+        uint32_t adc_level = 0;
+#if ESP_IDF_VERSION_MAJOR >= 5
+        // ESP-IDF v5: the legacy adc1_* API must not be linked together with
+        // the adc_oneshot driver used by the esp32adc component -- the legacy
+        // driver's constructor aborts at startup when it detects a conflict.
+        // MyPeripherals does not exist yet, so set up a temporary oneshot unit.
+        adc_oneshot_unit_handle_t adc_handle = NULL;
+        adc_oneshot_unit_init_cfg_t init_cfg = {};
+        init_cfg.unit_id = ADC_UNIT_1;
+        init_cfg.ulp_mode = ADC_ULP_MODE_DISABLE;
+        adc_oneshot_chan_cfg_t chan_cfg = {};
+        chan_cfg.atten = ADC_ATTEN_DB_11;
+        chan_cfg.bitwidth = ADC_BITWIDTH_12;
+        if (adc_oneshot_new_unit(&init_cfg, &adc_handle) == ESP_OK)
+          {
+          if (adc_oneshot_config_channel(adc_handle, ADC_CHANNEL_0, &chan_cfg) == ESP_OK)
+            {
+            for (int i = 0; i < 5; i++)
+              {
+              ets_delay_us(2000);
+              int raw = 0;
+              if (adc_oneshot_read(adc_handle, ADC_CHANNEL_0, &raw) == ESP_OK)
+                adc_level += raw;
+              }
+            }
+          adc_oneshot_del_unit(adc_handle);
+          }
+#else
         adc1_config_width(ADC_WIDTH_BIT_12);
         adc1_config_channel_atten(ADC1_CHANNEL_0, ADC_ATTEN_DB_11);
-        uint32_t adc_level = 0;
         for (int i = 0; i < 5; i++)
           {
           ets_delay_us(2000);
           adc_level += adc1_get_raw(ADC1_CHANNEL_0);
           }
+#endif
         float adc1_factor = (boot_data.adc1_factor > 0) ? boot_data.adc1_factor : 195.7;
         float level_12v = (float) adc_level / 5.0f / adc1_factor;
         ESP_LOGI(TAG, "12V level: ~%.1fV", level_12v);
