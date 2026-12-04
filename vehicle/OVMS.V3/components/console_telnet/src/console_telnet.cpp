@@ -344,6 +344,9 @@ int ConsoleTelnet::printf(const char* fmt, ...)
 
 ssize_t ConsoleTelnet::write(const void *buf, size_t nbyte)
   {
+  // m_closing is checked first on purpose: once the connection is closing the
+  // mongoose nc (m_connection) may already be freed, so short-circuit before
+  // dereferencing it. Same reason TelnetHandler bails on IsClosing() first.
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
   if (m_closing || !m_telnet || (m_connection->is_draining))
 #else /* MG_VERSION_NUMBER */

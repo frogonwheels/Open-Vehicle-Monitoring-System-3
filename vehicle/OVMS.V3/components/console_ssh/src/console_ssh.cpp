@@ -102,7 +102,7 @@ void OvmsSSH::EventHandler(struct mg_connection *nc, int ev, void *p)
       }
     case MG_EV_ERROR:
       {
-      ESP_LOGE(tag, "LLA: MG_EV_OPEN, conn %p, data %p : Error: %s", nc, p, (char *) p);
+      ESP_LOGE(tag, "MG_EV_ERROR, conn %p: %s", nc, (char *) p);
       break;
       }
 #endif /* MG_VERSION_NUMBER */
@@ -1186,11 +1186,7 @@ int SendCallback(WOLFSSH* ssh, void* data, word32 size, void* ctx)
   size_t ret = mg_send(nc, (char*)data, size);
   if (ret == 0)
     {
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-    if (!((ConsoleSSH*)nc->fn_data)->IsDraining())
-#else /* MG_VERSION_NUMBER */
     if (!console->IsDraining())
-#endif /* MG_VERSION_NUMBER */
       {
       size_t free8 = heap_caps_get_free_size(MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL);
       ESP_LOGW(tag, "send blocked on %u-byte packet: low free memory %zu", size, free8);
