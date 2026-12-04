@@ -1206,7 +1206,13 @@ int SendCallback(WOLFSSH* ssh, void* data, word32 size, void* ctx)
 
 RSAKeyGenerator* RSAKeyGenerator::s_instance = NULL;
 
-RSAKeyGenerator::RSAKeyGenerator() : TaskBase("RSAKeyGen", 7*1024, 0)
+RSAKeyGenerator::RSAKeyGenerator() : TaskBase("RSAKeyGen", 16*1024, 0)
+  // Note: 16 KiB stack -- RSA key generation with wolfSSL's default (non-SP)
+  // big-integer math plus WC_RSA_BLINDING needs more than the 7 KiB used
+  // previously; the old size stack-overflows with wolfSSL v5.6.2
+  // (observed on first boot under QEMU: vApplicationStackOverflowHook
+  // from the RSAKeyGen task). The task is transient: it only runs once
+  // to generate and store the host key.
   {
   s_instance = this;
   Instantiate();
