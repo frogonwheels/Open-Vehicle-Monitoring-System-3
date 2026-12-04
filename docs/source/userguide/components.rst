@@ -142,6 +142,20 @@ Example::
 
 These options can also be set from the **Config → Server V3 (MQTT)** web page.
 
+^^^^^^^^^^^^^^^^^^^^^^
+MQTT 5 topic aliasing
+^^^^^^^^^^^^^^^^^^^^^^
+
+By default the module connects using MQTT 3.1.1. To use an MQTT 5 capable
+broker, enable ``mqtt5`` (default: ``no``). The module then registers topic
+aliases for metrics, events and notifications as offered by the broker
+(``TOPIC_ALIAS_MAXIMUM`` in the CONNACK). After the first publish of a topic,
+later publishes omit the repeated topic string and only send the alias,
+reducing bandwidth. Aliases are negotiated per connection; brokers without
+topic alias support simply keep receiving the full topic names::
+
+  OVMS# config set server.v3 mqtt5 yes
+
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 TLS client authentication
 ^^^^^^^^^^^^^^^^^^^^^^^^^

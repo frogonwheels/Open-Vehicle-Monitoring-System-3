@@ -135,6 +135,12 @@ class OvmsServerV3 : public OvmsServer, MongooseClient
     OvmsNotifyEntry* m_notify_data_waitentry;
     OvmsServerV3ClientMap m_clients;
     QueueHandle_t m_eventqueue;
+    // MQTT 5 topic aliasing (server.v3 mqtt5, off by default):
+    bool m_mqtt5;                                   // login using MQTT version 5
+    bool m_mqtt5_aliasing;                          // aliasing active (broker confirmed it)
+    uint16_t m_mqtt5_alias_max;                     // broker's TOPIC_ALIAS_MAXIMUM (CONNACK)
+    uint32_t m_mqtt5_alias_next;                    // next alias id to assign (1..max)
+    std::map<std::string, uint32_t> m_mqtt5_alias_map;  // topic => assigned alias
 
   public:
     virtual void SetPowerMode(PowerMode powermode);
@@ -165,8 +171,14 @@ class OvmsServerV3 : public OvmsServer, MongooseClient
     void RemoveClient(std::string id);
     void CountClients();
 
+  public:
+    // Called from the Mongoose event callback on CONNACK (MQTT 5):
+    void MQTT5Connack(uint16_t alias_max);
+
   private:
     void TransmitMetric(OvmsMetric* metric);
+    // MQTT 5 topic aliasing (app managed, see server.v3 mqtt5):
+    int ApplyTopicAlias(const std::string& topic, struct mg_mqtt_opts* opts, struct mg_mqtt_prop* prop);
 
     IdIncludeExcludeFilter m_metrics_filter;    // server.v3.include, server.v3.exclude
     IdIncludeExcludeFilter m_metrics_priority;  // server.v3.priority

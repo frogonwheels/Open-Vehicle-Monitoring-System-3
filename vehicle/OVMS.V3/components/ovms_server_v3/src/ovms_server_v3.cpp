@@ -177,6 +177,26 @@ static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void 
       if (!mm) break;
       switch (mm->cmd)
         {
+        case MQTT_CMD_CONNACK:
+          {
+          // MQTT 5: the CONNACK carries the broker's topic alias capacity.
+          // Iterate the properties with upstream's public iterator; for
+          // MQTT 3.1.1 there are none and the maximum stays 0 (no aliasing).
+          uint16_t alias_max = 0;
+          struct mg_mqtt_prop prop;
+          size_t ofs = 0;
+          while ((ofs = mg_mqtt_next_prop(mm, &prop, ofs)) > 0)
+            {
+            if (prop.id == MQTT_PROP_TOPIC_ALIAS_MAXIMUM)
+              {
+              alias_max = (uint16_t) prop.iv;
+              break;
+              }
+            }
+          if (MyOvmsServerV3 && MyOvmsServerV3->m_mgconn == nc)
+            MyOvmsServerV3->MQTT5Connack(alias_max);
+          break;
+          }
         case MQTT_CMD_PUBACK:
           {
           ESP_LOGV(TAG, "OvmsServerV3MongooseCallback(MQTT_CMD_PUBACK)");
@@ -276,6 +296,10 @@ OvmsServerV3::OvmsServerV3(const char* name)
   m_liveness_enabled = false;
   m_legacy_event_topic = true;
   m_retain_depth_limit = false;
+  m_mqtt5 = false;
+  m_mqtt5_aliasing = false;
+  m_mqtt5_alias_max = 0;
+  m_mqtt5_alias_next = 1;
   m_notify_info_pending = false;
   m_notify_error_pending = false;
   m_notify_alert_pending = false;
@@ -495,6 +519,75 @@ void OvmsServerV3::TransmitModifiedMetrics()
     }
   }
 
+/**
+ * MQTT5Connack: called from the Mongoose callback on reception of the CONNACK,
+ * to record the broker's topic alias capacity. The alias map is per
+ * connection and starts empty on every (re)connect.
+ */
+void OvmsServerV3::MQTT5Connack(uint16_t alias_max)
+  {
+  m_mqtt5_alias_max = alias_max;
+  m_mqtt5_aliasing = m_mqtt5 && (alias_max > 0);
+  m_mqtt5_alias_map.clear();
+  m_mqtt5_alias_next = 1;
+  if (m_mqtt5)
+    {
+    if (m_mqtt5_aliasing)
+      ESP_LOGI(TAG, "MQTT5: broker accepts up to %u topic aliases", (unsigned) alias_max);
+    else
+      ESP_LOGI(TAG, "MQTT5: broker does not support topic aliasing (maximum 0), publishing plain topics");
+    }
+  }
+
+/**
+ * ApplyTopicAlias: app-managed MQTT 5 topic aliasing for the uplink.
+ *
+ * The first publish of a topic sends the full topic together with a
+ * TOPIC_ALIAS property to register the mapping at the broker; subsequent
+ * publishes of the same topic carry an empty topic and just the alias id,
+ * saving the topic string overhead on every metric/event/notification.
+ *
+ * Returns:
+ *   0: no alias will be used (MQTT 3.1.1, aliasing unsupported, or the
+ *      broker's alias pool is exhausted) - publish the plain topic
+ *   1: alias newly registered - publish the full topic plus the property
+ *   2: alias already registered - publish an empty topic plus the property
+ *
+ * opts gets the property attached. The topic string is not modified, so
+ * callers can keep using it for logging.
+ */
+int OvmsServerV3::ApplyTopicAlias(const std::string& topic, struct mg_mqtt_opts* opts, struct mg_mqtt_prop* prop)
+  {
+  if (!m_mqtt5_aliasing || topic.empty())
+    return 0;
+
+  auto it = m_mqtt5_alias_map.find(topic);
+  if (it == m_mqtt5_alias_map.end())
+    {
+    // Topic not yet known to the broker: if the alias pool is exhausted,
+    // fall back to publishing the plain topic:
+    if (m_mqtt5_alias_next > m_mqtt5_alias_max)
+      return 0;
+    it = m_mqtt5_alias_map.emplace(topic, m_mqtt5_alias_next).first;
+    ESP_LOGD(TAG, "MQTT5: topic alias %u registered: %s", (unsigned) m_mqtt5_alias_next, topic.c_str());
+    m_mqtt5_alias_next++;
+    memset(prop, 0, sizeof(*prop));
+    prop->id = MQTT_PROP_TOPIC_ALIAS;
+    prop->iv = it->second;
+    opts->props = prop;
+    opts->num_props = 1;
+    return 1;
+    }
+
+  // Topic already registered: publish the alias only (empty topic):
+  memset(prop, 0, sizeof(*prop));
+  prop->id = MQTT_PROP_TOPIC_ALIAS;
+  prop->iv = it->second;
+  opts->props = prop;
+  opts->num_props = 1;
+  return 2;
+  }
+
 void OvmsServerV3::TransmitMetric(OvmsMetric* metric)
   {
   std::string metric_name(metric->m_name);
@@ -523,7 +616,9 @@ void OvmsServerV3::TransmitMetric(OvmsMetric* metric)
 
   struct mg_mqtt_opts pub_opts;
   memset(&pub_opts, 0, sizeof(pub_opts));
-  pub_opts.topic = mg_str(topic.c_str());
+  struct mg_mqtt_prop alias_prop;
+  int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+  pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
   pub_opts.message = mg_str(val.c_str());
   pub_opts.qos = 0;
   pub_opts.retain = retain;
@@ -617,7 +712,9 @@ int OvmsServerV3::TransmitNotificationInfo(OvmsNotifyEntry* entry)
   uint16_t id = NextMsgId();
   struct mg_mqtt_opts pub_opts;
   memset(&pub_opts, 0, sizeof(pub_opts));
-  pub_opts.topic = mg_str(topic.c_str());
+  struct mg_mqtt_prop alias_prop;
+  int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+  pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
   pub_opts.message = mg_str(result.c_str());
   pub_opts.qos = 1;
   pub_opts.retain = false;
@@ -642,7 +739,9 @@ int OvmsServerV3::TransmitNotificationError(OvmsNotifyEntry* entry)
   uint16_t id = NextMsgId();
   struct mg_mqtt_opts pub_opts;
   memset(&pub_opts, 0, sizeof(pub_opts));
-  pub_opts.topic = mg_str(topic.c_str());
+  struct mg_mqtt_prop alias_prop;
+  int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+  pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
   pub_opts.message = mg_str(result.c_str());
   pub_opts.qos = 1;
   pub_opts.retain = false;
@@ -667,7 +766,9 @@ int OvmsServerV3::TransmitNotificationAlert(OvmsNotifyEntry* entry)
   uint16_t id = NextMsgId();
   struct mg_mqtt_opts pub_opts;
   memset(&pub_opts, 0, sizeof(pub_opts));
-  pub_opts.topic = mg_str(topic.c_str());
+  struct mg_mqtt_prop alias_prop;
+  int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+  pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
   pub_opts.message = mg_str(result.c_str());
   pub_opts.qos = 1;
   pub_opts.retain = false;
@@ -704,7 +805,9 @@ uint16_t OvmsServerV3::TransmitNotificationData(OvmsNotifyEntry* entry)
   uint16_t id = NextMsgId();
   struct mg_mqtt_opts pub_opts;
   memset(&pub_opts, 0, sizeof(pub_opts));
-  pub_opts.topic = mg_str(topic.c_str());
+  struct mg_mqtt_prop alias_prop;
+  int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+  pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
   pub_opts.message = mg_str(result);
   pub_opts.qos = 2;
   pub_opts.retain = false;
@@ -918,7 +1021,9 @@ void OvmsServerV3::TransmitEvents()
       {
       struct mg_mqtt_opts pub_opts;
       memset(&pub_opts, 0, sizeof(pub_opts));
-      pub_opts.topic = mg_str(topic.c_str());
+      struct mg_mqtt_prop alias_prop;
+      int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+      pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
       pub_opts.message = mg_str(event.c_str());
       pub_opts.qos = 0;
       pub_opts.retain = false;
@@ -930,7 +1035,9 @@ void OvmsServerV3::TransmitEvents()
     topic.append(mqtt_topic(event));
     struct mg_mqtt_opts event_opts;
     memset(&event_opts, 0, sizeof(event_opts));
-    event_opts.topic = mg_str(topic.c_str());
+    struct mg_mqtt_prop alias_prop;
+    int alias = ApplyTopicAlias(topic, &event_opts, &alias_prop);
+    event_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
     event_opts.qos = 0;
     event_opts.retain = false;
     mg_mqtt_pub(m_mgconn, &event_opts);
@@ -970,7 +1077,9 @@ void OvmsServerV3::RunCommand(std::string client, std::string id, std::string co
   topic.append(id);
   struct mg_mqtt_opts pub_opts;
   memset(&pub_opts, 0, sizeof(pub_opts));
-  pub_opts.topic = mg_str(topic.c_str());
+  struct mg_mqtt_prop alias_prop;
+  int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+  pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
   pub_opts.message = mg_str(val.c_str());
   pub_opts.qos = 1;
   pub_opts.retain = false;
@@ -1024,7 +1133,9 @@ void OvmsServerV3::RunJavascriptCommand(std::string client, std::string id, std:
   topic.append(id);
   struct mg_mqtt_opts pub_opts;
   memset(&pub_opts, 0, sizeof(pub_opts));
-  pub_opts.topic = mg_str(topic.c_str());
+  struct mg_mqtt_prop alias_prop;
+  int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+  pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
   pub_opts.message = mg_str(error.c_str());
   pub_opts.qos = 1;
   pub_opts.retain = false;
@@ -1054,7 +1165,9 @@ void OvmsServerV3::CheckDuktapeJobsCompleted()
       topic.append(id);
       struct mg_mqtt_opts pub_opts;
       memset(&pub_opts, 0, sizeof(pub_opts));
-      pub_opts.topic = mg_str(topic.c_str());
+      struct mg_mqtt_prop alias_prop;
+      int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+      pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
       pub_opts.message = mg_str(output.c_str());
       pub_opts.qos = 1;
       pub_opts.retain = false;
@@ -1150,6 +1263,7 @@ void OvmsServerV3::Connect()
   m_password = MyConfig.GetParamValue("password", "server.v3");
   m_port = MyConfig.GetParamValue("server.v3", "port");
   m_tls = MyConfig.GetParamValueBool("server.v3","tls", false);
+  m_mqtt5 = MyConfig.GetParamValueBool("server.v3","mqtt5", false);
 
   m_clientid = MyConfig.GetParamValue("server.v3", "clientid");
   if (m_clientid.empty())
@@ -1225,12 +1339,22 @@ void OvmsServerV3::Connect()
 
   ClearEventQueue(); // clear outdated events potentially received during disconnect
 
+  // Topic aliases are scoped to a single connection: start with an empty map
+  // and wait for the CONNACK to tell us whether (and how many) the broker
+  // accepts.
+  m_mqtt5_aliasing = false;
+  m_mqtt5_alias_max = 0;
+  m_mqtt5_alias_next = 1;
+  m_mqtt5_alias_map.clear();
+
   ESP_LOGI(TAG, "Connecting to %s", address.c_str());
 
   struct mg_mqtt_opts opts;
   memset(&opts, 0, sizeof(opts));
   opts.clean = true;
-  opts.version = 4;   // default: MQTT 3.1.1 (the OVMS backend does not support v5 yet)
+  // MQTT 3.1.1 by default; opt in to MQTT 5 (and topic aliasing) with
+  // server.v3/mqtt5 = yes once the backend supports it.
+  opts.version = m_mqtt5 ? 5 : 4;
   opts.client_id = mg_str(m_clientid.c_str());
   opts.user = mg_str(m_user.c_str());
   opts.pass = mg_str(m_password.c_str());
@@ -1263,6 +1387,12 @@ void OvmsServerV3::Disconnect()
 #endif /* MG_VERSION_NUMBER */
     m_mgconn = NULL;
     ClearEventQueue();
+    // Alias mappings are per connection; drop them so a reconnect registers
+    // fresh aliases (ids may be reassigned to different topics otherwise).
+    m_mqtt5_aliasing = false;
+    m_mqtt5_alias_max = 0;
+    m_mqtt5_alias_next = 1;
+    m_mqtt5_alias_map.clear();
     SetStatus("Disconnected from OVMS Server V3", false, Disconnected);
     }
   if (m_connretry > 0) m_connretry = 0;
@@ -1520,6 +1650,7 @@ void OvmsServerV3::ConfigChanged(OvmsConfigParam* param)
     if (param->GetValue("server") != m_server ||
         param->GetValue("port") != m_port ||
         param->GetValueBool("tls") != m_tls ||
+        param->GetValueBool("mqtt5", false) != m_mqtt5 ||
         param->GetValue("user") != m_user ||
         param->GetValue("clientid") != m_clientid ||
         param->GetValue("topic.prefix") != m_topic_prefix)
@@ -1976,7 +2107,9 @@ void OvmsServerV3::ProcessClientConfigRequest(const std::string& clientid, const
 
   struct mg_mqtt_opts pub_opts;
   memset(&pub_opts, 0, sizeof(pub_opts));
-  pub_opts.topic = mg_str(topic.c_str());
+  struct mg_mqtt_prop alias_prop;
+  int alias = ApplyTopicAlias(topic, &pub_opts, &alias_prop);
+  pub_opts.topic = (alias == 2) ? mg_str("") : mg_str(topic.c_str());
   pub_opts.message = mg_str(value.c_str());
   pub_opts.qos = 0;
   pub_opts.retain = false;
@@ -2010,6 +2143,8 @@ OvmsServerV3Init::OvmsServerV3Init()
   //   'server': The server name/ip
   //   'user': The server username
   //   'port': The port to connect to (default: 1883)
+  //   'mqtt5': Connect using MQTT 5 instead of MQTT 3.1.1 (default: no);
+  //            enables uplink topic aliasing as offered by the broker
   // Also note:
   //  Parameter "vehicle", instance "id", is the vehicle ID
   //  Parameter "password", instance "server.v3", is the server password

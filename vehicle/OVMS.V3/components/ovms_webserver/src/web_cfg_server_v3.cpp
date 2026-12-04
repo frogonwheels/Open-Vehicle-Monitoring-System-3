@@ -44,6 +44,7 @@ void OvmsWebServer::HandleCfgServerV3(PageEntry_t& p, PageContext_t& c)
     // process form submission:
     map["server"] = c.getvar("server");
     map["tls"] = (c.getvar("tls") == "yes") ? "yes" : "no";
+    map["mqtt5"] = (c.getvar("mqtt5") == "yes") ? "yes" : "no";
     map["events.legacy_topic"] = (c.getvar("legacy_event_topic") == "yes") ? "yes" : "no";
     map["clientid"] = c.getvar("clientid");
     map["user"] = c.getvar("user");
@@ -245,6 +246,10 @@ void OvmsWebServer::HandleCfgServerV3(PageEntry_t& p, PageContext_t& c)
     "</ul>");
   c.input_checkbox("Enable TLS", "tls", strtobool(map["tls"]),
     "<p>Note: enable transport layer security (encryption) if your server supports it.</p>");
+  c.input_checkbox("Enable MQTT 5 topic aliases", "mqtt5", strtobool(map["mqtt5"]),
+    "<p>Connect using MQTT 5 and register topic aliases for frequently used topics,"
+    " reducing bandwidth on metric and event publishes. Requires the broker to support MQTT 5."
+    " Default: disabled (MQTT 3.1.1).</p>");
   c.input_checkbox("Enable legacy event topic", "legacy_event_topic", strtobool(map["events.legacy_topic"]),
     "In addition to MQTT-style topics, also publish on <i>&lt;prefix&gt;</i>/event.");
   c.input_text("Port", "port", map["port"].c_str(), "optional, default: 1883 (no TLS) / 8883 (TLS)");
