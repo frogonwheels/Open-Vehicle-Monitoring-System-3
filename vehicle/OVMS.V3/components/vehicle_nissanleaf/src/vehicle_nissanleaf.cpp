@@ -796,7 +796,7 @@ void OvmsVehicleNissanLeaf::PollReply_Battery(const uint8_t *reply_data, uint16_
     ah10000 = (reply_data[35] << 16) | (reply_data[36] << 8) |  reply_data[37];
 
     soc = (reply_data[31] << 16) | (reply_data[32] << 8) |  reply_data[33];
-    ESP_LOGD(TAG, "0x7BB SOC response: %d", soc);
+    ESP_LOGD(TAG, "0x7BB SOC response: %" PRIu32, soc);
     StandardMetrics.ms_v_bat_soc->SetValue(soc / 10000.0);
     m_hx->SetValue(hx / 102.4); // from Dala's Leaf2018-CAN pdf use 102.4 not 100
 

@@ -30,7 +30,9 @@
 #include "ovms_housekeeping.h"
 #include "ovms_ota.h"
 #include "ovms_version.h"
+#if ESP_IDF_VERSION_MAJOR < 4
 #include "strverscmp.h"
+#endif
 #include "buffered_shell.h"
 
 /**

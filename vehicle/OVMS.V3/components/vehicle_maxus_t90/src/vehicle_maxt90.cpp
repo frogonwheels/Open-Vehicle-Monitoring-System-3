@@ -215,12 +215,12 @@ void OvmsVehicleMaxt90::IncomingFrameCan1(CAN_frame_t* p_frame)
         if (StdMetrics.ms_v_pos_odometer->AsFloat() != km)
         {
           StdMetrics.ms_v_pos_odometer->SetValue(km);
-          ESP_LOGI(TAG, "Odometer: %.1f km (raw=0x%06x)", km, raw);
+          ESP_LOGI(TAG, "Odometer: %.1f km (raw=0x%06" PRIx32 ")", km, raw);
         }
       }
       else
       {
-        ESP_LOGW(TAG, "Odometer raw=0x%06x (%.1f km) out of range, ignored",
+        ESP_LOGW(TAG, "Odometer raw=0x%06" PRIx32 " (%.1f km) out of range, ignored",
                  raw, km);
       }
       break;

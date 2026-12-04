@@ -1152,7 +1152,7 @@ void OvmsVehicleRenaultZoePh2::Ticker1(uint32_t ticker)
     uint32_t elapsed_time = currentTime - m_dcdc_after_ignition_start_time;
     uint32_t timeout_ms = m_dcdc_after_ignition_time * 60 * 1000;
 
-    ESP_LOGD_RZ2(TAG, "DCDC: After-ignition timeout check - elapsed=%us/%us",
+    ESP_LOGD_RZ2(TAG, "DCDC: After-ignition timeout check - elapsed=%" PRIu32 "s/%" PRIu32 "s",
              elapsed_time / 1000, timeout_ms / 1000);
 
     if (elapsed_time >= timeout_ms)
@@ -1336,7 +1336,7 @@ void OvmsVehicleRenaultZoePh2::Ticker10(uint32_t ticker)
       }
       else
       {
-        ESP_LOGD_RZ2(TAG, "LongPreCond: HVAC off but debounce active (time_since_last=%ums)",
+        ESP_LOGD_RZ2(TAG, "LongPreCond: HVAC off but debounce active (time_since_last=%" PRIu32 "ms)",
                      time_since_last_trigger);
       }
     }

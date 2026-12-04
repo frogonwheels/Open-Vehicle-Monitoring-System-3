@@ -68,7 +68,7 @@ static const char *TAG = "v-smarteq";
 std::string SecondsToHHmm(int totalSeconds) {
     int hours = totalSeconds / 3600;
     int minutes = (totalSeconds % 3600) / 60;
-    char buf[6];  // "HH:MM\0"
+    char buf[16];  // "HH:MM\0", large enough for negative/overflowing values
     snprintf(buf, sizeof(buf), "%02d:%02d", hours, minutes);
     return std::string(buf);
 }
@@ -103,7 +103,7 @@ void OvmsVehicleSmartEQ::IncomingPollReply(const OvmsPoller::poll_job_t &job, ui
     return;
 
   // response complete:
-  ESP_LOGV(TAG, "IncomingPollReply: PID %04X: len=%u %s", (unsigned)job.pid, (unsigned)m_rxbuf.size(), hexencode(m_rxbuf).c_str());
+  ESP_LOGV(TAG, "IncomingPollReply: PID %04X: len=%u %s", job.pid, m_rxbuf.size(), hexencode(m_rxbuf).c_str());
   
   switch (job.moduleid_rec) {
     case 0x7EC:
@@ -306,7 +306,7 @@ void OvmsVehicleSmartEQ::IncomingPollError(const OvmsPoller::poll_job_t &job, in
       }
       break;
     default:
-      ESP_LOGE(TAG, "IncomingPollError: PID %04X: err=%02X", (unsigned)job.pid, code);
+      ESP_LOGE(TAG, "IncomingPollError: PID %04X: err=%02" PRIX32, job.pid, code);
       break;
   }
 }
@@ -356,7 +356,7 @@ void OvmsVehicleSmartEQ::PollReply_BMS_HVContactorCycles(const char* data, uint1
     m_cchange_times.push_back((uint32_t)now);
     int ccc_1h = (int)m_cchange_times.size(); // contactor cycle changes count within last 1 hour
     mt_bms_contactor_cycles->SetElemValue(4, ccc_1h);
-    ESP_LOGD(TAG,"HV contactor cycles (%u / %u / %u / %d)", cycles_max, cycles_now, cycles_diff,ccc_1h);
+    ESP_LOGD(TAG,"HV contactor cycles (%" PRId32 " / %" PRId32 " / %" PRId32 " / %d)", cycles_max, cycles_now, cycles_diff, ccc_1h);
     // Send data log XSQ-BMS-ContactorLog 
     //V1:
     //  <cycles_max>,<cycles_prev>,<cycles_now>,<cycles_diff>,<odometer>
@@ -368,7 +368,7 @@ void OvmsVehicleSmartEQ::PollReply_BMS_HVContactorCycles(const char* data, uint1
     // ,<cchanges_1h>
     //V5:
     // ,<bms_id_data>
-    MyNotify.NotifyStringf("data", "xsq.bms.log.contactor", "XSQ-BMS-ContactorLog,5,%d,%d,%d,%d,%d,%.1f,%.0f,%.1f,%.0f,%.2f,%s,%s,%s,%s,%d,%d,%s",
+    MyNotify.NotifyStringf("data", "xsq.bms.log.contactor", "XSQ-BMS-ContactorLog,5,%d,%" PRId32 ",%" PRId32 ",%" PRId32 ",%" PRId32 ",%.1f,%.0f,%.1f,%.0f,%.2f,%s,%s,%s,%s,%d,%d,%s",
       86400 * 30, // hold time 30 days
       cycles_max, cycles_prev, cycles_now, cycles_diff, odometer, 
       mt_bms_mileage->AsFloat(), can_soc, can_soh, mt_evc_dcdc->GetElemValue(3), mt_bms_HVcontactStateTXT->AsString().c_str(),
@@ -379,12 +379,12 @@ void OvmsVehicleSmartEQ::PollReply_BMS_HVContactorCycles(const char* data, uint1
     if (cycles_prev > cycles_now && cycles_diff > 100) 
       {
       MyNotify.NotifyStringf("alert", "bms.contactorjump",
-        "ATT: HV contactor cycle count stepped down by %d counts (now at %d)\n"
+        "ATT: HV contactor cycle count stepped down by %" PRId32 " counts (now at %" PRId32 ")\n"
         "Possible issue #1405 condition (BMS glitch), check ASAP!\n"
         "CAN write is now disabled and switched to listen mode!\n",
         cycles_diff, cycles_now);
       // …and disable CAN write to prevent possible damage to the contactor
-      ESP_LOGW(TAG, "HV contactor cycles alert: last: %d, now: %d, consumed: %d odo: %0.0f, counted more than expected!", cycles_prev, cycles_now, cycles_consumed, odometer);
+      ESP_LOGW(TAG, "HV contactor cycles alert: last: %" PRId32 ", now: %" PRId32 ", consumed: %" PRId32 " odo: %0.0f, counted more than expected!", cycles_prev, cycles_now, cycles_consumed, odometer);
       if (IsCANwrite()) 
         {
         smartCoolDownPolling();
@@ -402,7 +402,7 @@ void OvmsVehicleSmartEQ::PollReply_BMS_HVContactorCycles(const char* data, uint1
     // Alert if consumed cycles are above expected for a healthy contactor (e.g. above 50000 cycles consumed)
     if(cycles_now > 0 && cycles_consumed > m_above_cycles)
       {
-      ESP_LOGW(TAG, "HV contactor cycles counted > %d: last: %d, now: %d, consumed: %d odo: %0.0f!", m_above_cycles, cycles_prev, cycles_now, cycles_consumed, odometer);
+      ESP_LOGW(TAG, "HV contactor cycles counted > %" PRId32 ": last: %" PRId32 ", now: %" PRId32 ", consumed: %" PRId32 " odo: %0.0f!", m_above_cycles, cycles_prev, cycles_now, cycles_consumed, odometer);
       NotifyHVCycles(true);
       
       // Shorter alert intervals the less cycles are remaining:
@@ -425,7 +425,7 @@ void OvmsVehicleSmartEQ::PollReply_BMS_HVContactorCycles(const char* data, uint1
         "Please check the contactor and related systems for possible issues.\n"
         "The number of switching operations for the contactor is limited,\n"
         "and excessive actuation can lead to total failure!\n"
-        "Contactor cycle remaining: %d\n",
+        "Contactor cycle remaining: %" PRId32 "\n",
         m_contactor_1h_limit, cycles_now);
       }
     }

@@ -46,6 +46,7 @@ static const char *TAG = "esp32can";
 #include "esp_idf_version.h"
 #if ESP_IDF_VERSION_MAJOR >= 5
 #include <esp_chip_info.h>
+#include "esp_rom_sys.h"
 #endif
 #if ESP_IDF_VERSION_MAJOR >= 4
 #include <rom/gpio.h>
@@ -636,7 +637,7 @@ esp_err_t esp32can::ChangeResetMode(unsigned int newmode, int timeout_us /*=50*/
   while (MODULE_ESP32CAN->MOD.B.RM != newmode && timeout_us > 0)
     {
     MODULE_ESP32CAN->MOD.B.RM = newmode;
-    ets_delay_us(1);
+    esp_rom_delay_us(1);
     timeout_us--;
     }
   if (MODULE_ESP32CAN->MOD.B.RM != newmode)
@@ -731,7 +732,7 @@ void esp32can::shell_setaccfilter(int verbosity, OvmsWriter* writer, OvmsCommand
   esp_err_t res = sbus->SetAcceptanceFilter(cfg);
   if (res == ESP_OK)
     {
-    writer->printf("Acceptance filter for %s set to %s filter mode with mask %08X, code %08X.\n",
+    writer->printf("Acceptance filter for %s set to %s filter mode with mask %08" PRIX32 ", code %08" PRIX32 ".\n",
       bus, cmd->GetName(), cfg.mask.u32, cfg.code.u32);
     }
   else

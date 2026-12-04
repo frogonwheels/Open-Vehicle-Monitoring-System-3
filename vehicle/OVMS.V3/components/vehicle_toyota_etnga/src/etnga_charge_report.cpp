@@ -669,7 +669,7 @@ void OvmsVehicleToyotaETNGA::GenerateChargeReport()
     f << "<dt>Type</dt><dd>" << (m_charge_session.is_dc ? "DC fast" : "AC") << "</dd>\n";
     {
         char pc[48];
-        snprintf(pc, sizeof(pc), "%u", (unsigned) m_charge_session.phases.size());
+        snprintf(pc, sizeof(pc), "%zu", m_charge_session.phases.size());
         f << "<dt>Phases</dt><dd>" << pc << "</dd>\n";
     }
     snprintf(b, sizeof(b), "%d%% &rarr; %d%% (+%d%%)", start_soc, end_soc, start_soc>=0?end_soc-start_soc:0);
@@ -720,7 +720,7 @@ void OvmsVehicleToyotaETNGA::GenerateChargeReport()
         const ChargeSessionState::ChargePhase& ph = m_charge_session.phases[i];
         int pdur = ph.end_monotonic - ph.start_monotonic; if (pdur < 0) pdur = 0;
         float pavg = (pdur > 0) ? ph.energy_kwh / (pdur / 3600.0f) : 0.0f;
-        char pb[96];
+        char pb[128];
         f << "<h2>Phase " << (i + 1) << " &mdash; " << (ph.is_dc ? "DC fast" : "AC") << "</h2>\n<dl>\n";
         if (ph.start_utc > 1000000000) {
             time_t st = (time_t) ph.start_utc, et = st + pdur; struct tm tmv;

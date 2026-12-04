@@ -442,7 +442,7 @@ void OvmsVehicleVoltAmpera::ConfigChanged(OvmsConfigParam* param)
   // straight after a reboot instead of staying blank until the car is next used.
   if (m_modelyear == 0)
     m_modelyear = MyConfig.GetParamValueInt("xva", "modelyear", 0);
-    m_defer_unclear = MyConfig.GetParamValueBool("xva", "chargelimit.unclear", false);
+  m_defer_unclear = MyConfig.GetParamValueBool("xva", "chargelimit.unclear", false);
 
   m_range_rated_km = MyConfig.GetParamValueInt("xva", "range.km", 0);
   m_extended_wakeup = MyConfig.GetParamValueBool("xva", "extended_wakeup", false);

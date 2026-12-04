@@ -246,7 +246,7 @@ void OvmsVehicleVWeUp::JobTask()
   }
 
   uint32_t minstackfree = uxTaskGetStackHighWaterMark(NULL);
-  ESP_LOGD(TAG, "JobTask: shut down, min stack free=%d bytes", minstackfree);
+  ESP_LOGD(TAG, "JobTask: shut down, min stack free=%" PRIu32 " bytes", minstackfree);
   m_jobtask = NULL;
   vTaskDelete(NULL);
 }

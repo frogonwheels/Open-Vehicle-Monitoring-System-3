@@ -3488,7 +3488,7 @@ duk_ret_t OvmsPollers::DukOvmsPollerPollRequest(duk_context *ctx)
   Duk_GetRequestFromObject(ctx, 0, "can1", true, device,
       txid, rxid, protocol, type, pid, request, timeout,
       error, errordesc);
-  ESP_LOGD(TAG, "Duktape:OvmsPoller.Poll.Request( txid:%x rxid:%x proto:%x type:%x pid:%x err:%d desc:%s )", txid, rxid, protocol, type, pid,
+  ESP_LOGD(TAG, "Duktape:OvmsPoller.Poll.Request( txid:%" PRIx32 " rxid:%" PRIx32 " proto:%x type:%x pid:%x err:%d desc:%s )", txid, rxid, protocol, type, pid,
       error, errordesc.c_str());
   if (error != 0)
     {
@@ -3503,7 +3503,7 @@ duk_ret_t OvmsPollers::DukOvmsPollerPollRequest(duk_context *ctx)
     );
 
   // register once-off poller object
-  bool requested = MyPollers.PollRequest(device, string_format("!do.%" PRIx32 ".%" PRIx32 , txid, pid), poller);
+  bool requested = MyPollers.PollRequest(device, string_format("!do.%" PRIx32 ".%" PRIx32 , (uint32_t)txid, (uint32_t)pid), poller);
 
   // send now instead of waiting for the next poll ticker (as PollSingleRequest does)
   if (requested)
@@ -3596,7 +3596,7 @@ void OvmsPollers::Duk_GetRequestFromObject( duk_context *ctx, duk_idx_t obj_idx,
   else
     error = -1002;
   duk_pop(ctx);
-  ESP_LOGD(TAG, "TX: %x  RX: %x", txid, rxid);
+  ESP_LOGD(TAG, "TX: %" PRIx32 "  RX: %" PRIx32, txid, rxid);
 
   has_pid = duk_get_prop_string(ctx, obj_idx, "pid");
   if (has_pid)
@@ -3994,12 +3994,12 @@ void OvmsPoller::PollSeriesList::IncomingError(const OvmsPoller::poll_job_t& job
   {
   if ((m_iter != nullptr) && (m_iter->series != nullptr) && !m_iter_changed)
     {
-    IFTRACE(Poller) ESP_LOGD(TAG, "Poll List:[%s] IncomingError TYPE:%x PID: %03x Code: %02X", m_iter->name.c_str(), job.type, job.pid, code);
+    IFTRACE(Poller) ESP_LOGD(TAG, "Poll List:[%s] IncomingError TYPE:%x PID: %03x Code: %02" PRIX32, m_iter->name.c_str(), job.type, job.pid, code);
     m_iter->series->IncomingError(job, code);
     }
   else
     {
-    IFTRACE(Poller) ESP_LOGD(TAG, "Poll List:[Discard] IncomingError TYPE:%x PID: %03x Code: %02X", job.type, job.pid, code);
+    IFTRACE(Poller) ESP_LOGD(TAG, "Poll List:[Discard] IncomingError TYPE:%x PID: %03x Code: %02" PRIX32, job.type, job.pid, code);
     }
   }
 
@@ -4643,7 +4643,7 @@ void OvmsPoller::OnceOffPollBase::IncomingPacket(const OvmsPoller::poll_job_t& j
 // Process An Error
 void OvmsPoller::OnceOffPollBase::IncomingError(const OvmsPoller::poll_job_t& job, int32_t code)
   {
-  IFTRACE(Poller) ESP_LOGD(TAG, "Once Off Poll: Error %" PRIu16, code);
+  IFTRACE(Poller) ESP_LOGD(TAG, "Once Off Poll: Error %" PRId32, code);
 
     {
     m_poll_rxerr = code;
@@ -4661,14 +4661,14 @@ void OvmsPoller::OnceOffPollBase::IncomingError(const OvmsPoller::poll_job_t& jo
     switch (GetStatus())
       {
       case status_t::Retry:
-        IFTRACE(Poller) ESP_LOGD(TAG, "Once Off Poll: Dropped Error %" PRIu16 , code);
+        IFTRACE(Poller) ESP_LOGD(TAG, "Once Off Poll: Dropped Error %" PRId32, code);
         return;
       case status_t::Sent:
       case status_t::RetrySent:
         {
         if (m_retry_fail > 0 && !ShutDownSignaled())
           {
-          IFTRACE(Poller) ESP_LOGD(TAG, "Once Off Poll: Error %" PRIu16 " Retry Rem=%" PRIi16 , code,  m_retry_fail);
+          IFTRACE(Poller) ESP_LOGD(TAG, "Once Off Poll: Error %" PRId32 " Retry Rem=%d", code, m_retry_fail);
           UpdateStatus(status_t::Retry);
           return;
           }

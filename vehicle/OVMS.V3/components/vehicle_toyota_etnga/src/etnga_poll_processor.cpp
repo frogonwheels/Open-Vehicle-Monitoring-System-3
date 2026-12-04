@@ -95,9 +95,9 @@ void OvmsVehicleToyotaETNGA::IncomingPollError(const OvmsPoller::poll_job_t &job
     uint32_t sig = ((job.moduleid_rec & 0xFF) << 24) ^ ((job.pid & 0xFFFF) << 8) ^ (code & 0xFF);
     if (sig != m_last_poll_error) {
         m_last_poll_error = sig;
-        ESP_LOGW(TAG, "Poll error: module %03" PRIx32 " PID %04X code %d", job.moduleid_rec, job.pid, (int)code);
+        ESP_LOGW(TAG, "Poll error: module %03" PRIx32 " PID %04X code %" PRId32, job.moduleid_rec, job.pid, code);
     } else {
-        ESP_LOGD(TAG, "Poll error (repeat): module %03" PRIx32 " PID %04X code %d", job.moduleid_rec, job.pid, (int)code);
+        ESP_LOGD(TAG, "Poll error (repeat): module %03" PRIx32 " PID %04X code %" PRId32, job.moduleid_rec, job.pid, code);
     }
 }
 
@@ -158,7 +158,7 @@ void OvmsVehicleToyotaETNGA::IncomingHybridControlSystem(uint16_t pid)
         }
 
         case PID_BATTERY_VOLTAGE_AND_CURRENT: {
-            if (m_rxbuf.size() < 6) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 6) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             float batVoltage = CalculateBatteryVoltage(m_rxbuf);
             float batCurrent = CalculateBatteryCurrent(m_rxbuf);
             float batPower = CalculateBatteryPower(batVoltage, batCurrent);
@@ -183,7 +183,7 @@ void OvmsVehicleToyotaETNGA::IncomingHybridControlSystem(uint16_t pid)
         }
 
         case PID_ODOMETER: {
-            if (m_rxbuf.size() < 4) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 4) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             float odometer = CalculateOdometer(m_rxbuf);
             SetOdometer(odometer);
             break;
@@ -218,25 +218,25 @@ void OvmsVehicleToyotaETNGA::IncomingHybridControlSystem(uint16_t pid)
         }
 
         case PID_AUX_BATTERY_CURRENT: {
-            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             SetAux12vCurrent(CalculateAux12vCurrent(m_rxbuf));
             break;
         }
 
         case PID_AUX_BATTERY_VOLTAGE: {
-            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             SetAux12vVoltage(CalculateAux12vVoltage(m_rxbuf));
             break;
         }
 
         case PID_AUX_BATTERY_TEMP: {
-            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             SetAux12vTemperature(CalculateAux12vTemperature(m_rxbuf));
             break;
         }
 
         case PID_AUX_BATTERY_FULL_CHARGE: {
-            if (m_rxbuf.size() < 1) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 1) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             SetAux12vFullCharge(CalculateAux12vFullCharge(m_rxbuf));
             break;
         }
@@ -319,7 +319,7 @@ void OvmsVehicleToyotaETNGA::IncomingPlugInControlSystem(uint16_t pid)
         case PID_BATTERY_CHARGING_POWER: {
             // Biased u16: a zero-filled short reply decodes as -327.68 kW and would be
             // integrated into ms_v_charge_kwh — guard before the gate.
-            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             // Only valid during AC or DC charging
             if (StandardMetrics.ms_v_charge_inprogress->AsBool()) {
                 float batteryChargingPower = CalculateBatteryChargingPower(m_rxbuf);
@@ -330,7 +330,7 @@ void OvmsVehicleToyotaETNGA::IncomingPlugInControlSystem(uint16_t pid)
 
         case PID_CHARGER_INPUT_POWER: {
             // Accumulates into the LIFETIME grid-energy total — guard against short replies.
-            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 2) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             // Only valid during AC charging
             if (m_poll_state == PollState::CHARGE_AC) {
                 float chargerInputPower = CalculateChargerInputPower(m_rxbuf);
@@ -378,14 +378,14 @@ void OvmsVehicleToyotaETNGA::IncomingPlugInControlSystem(uint16_t pid)
         }
 
         case PID_CHARGER_STATE_CLUSTER: {
-            if (m_rxbuf.size() < 5) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 5) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             SetAcTargetPower(CalculateAcTargetPower(m_rxbuf));
             SetChargerOpStatus(CalculateChargerOpStatus(m_rxbuf));
             SetAcCurrentLimit(CalculateAcCurrentLimit(m_rxbuf));
             break;
         }
         case PID_CHARGER_OUTPUT_POWER: {
-            if (m_rxbuf.size() < 4) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 4) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             SetChargerOutput(CalculateChargerOutput(m_rxbuf));
             SetChargerOutputTarget(CalculateChargerOutputTarget(m_rxbuf));
             break;
@@ -459,8 +459,8 @@ void OvmsVehicleToyotaETNGA::IncomingHybridBatterySystem(uint16_t pid)
             // grouped via m_bms_modules); reject only an empty/odd reply.
             std::vector<float> temperatures = CalculateBatteryTemperatures(m_rxbuf);
             if (temperatures.empty() || (m_rxbuf.size() % 2) != 0) {
-                ESP_LOGW(TAG, "0x1814: invalid reply (%d bytes), skipping BMS temperature update",
-                         (int)m_rxbuf.size());
+                ESP_LOGW(TAG, "0x1814: invalid reply (%zu bytes), skipping BMS temperature update",
+                         m_rxbuf.size());
                 break;
             }
             SetBatteryTemperatures(temperatures);
@@ -474,8 +474,8 @@ void OvmsVehicleToyotaETNGA::IncomingHybridBatterySystem(uint16_t pid)
             // rest (no fixed 192-byte floor -- that rejected the smaller 78-cell pack).
             std::vector<float> voltages = CalculateBatteryCellVoltages(m_rxbuf);
             if (voltages.empty() || PackModuleCount(static_cast<int>(voltages.size())) == 0) {
-                ESP_LOGW(TAG, "0x182E: unrecognised reply (%d bytes), skipping BMS voltage update",
-                         (int)m_rxbuf.size());
+                ESP_LOGW(TAG, "0x182E: unrecognised reply (%zu bytes), skipping BMS voltage update",
+                         m_rxbuf.size());
                 break;
             }
             SetBatteryCellVoltages(voltages);
@@ -484,7 +484,7 @@ void OvmsVehicleToyotaETNGA::IncomingHybridBatterySystem(uint16_t pid)
         }
 
         case PID_BATTERY_CAPACITY: {
-            if (m_rxbuf.size() < 16) { ESP_LOGW(TAG, "Short reply for PID %04X (%d bytes)", pid, (int)m_rxbuf.size()); break; }
+            if (m_rxbuf.size() < 16) { ESP_LOGW(TAG, "Short reply for PID %04X (%zu bytes)", pid, m_rxbuf.size()); break; }
             std::vector<float> caps = CalculateBatteryCapacityArray(m_rxbuf);
             UpdateBatteryHealth(caps);   // v.b.cac / v.b.soh / v.b.capacity derive from this DID only
             if (caps.size() >= 8)

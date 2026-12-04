@@ -183,7 +183,7 @@ void OvmsVehicleSmartEQ::WebCfgFeatures(PageEntry_t& p, PageContext_t& c)
   bool alert_lock     = strtobool(map["canwrite.alert"]);
 
   if (alert_lock) {
-    char warn_buf[512];
+    char warn_buf[768];
     snprintf(warn_buf, sizeof(warn_buf),
       "<p class=\"lead\">Warning: CAN write disabled due to HV contactor cycle alert!</p>"
       "<p>An unexpected HV contactor cycle step-down (&gt;100 counts) was detected "

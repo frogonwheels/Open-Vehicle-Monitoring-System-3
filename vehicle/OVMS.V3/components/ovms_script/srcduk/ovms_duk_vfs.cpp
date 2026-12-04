@@ -165,7 +165,7 @@ void DuktapeVFSLoad::LoadTask(void *param)
     me->Unref();
     }
   uint32_t minstackfree = uxTaskGetStackHighWaterMark(NULL);
-  ESP_LOGD(TAG, "DuktapeVFSLoad done, min stack free=%u bytes", minstackfree);
+  ESP_LOGD(TAG, "DuktapeVFSLoad done, min stack free=%" PRIu32 " bytes", minstackfree);
   vTaskDelete(NULL);
   }
 
@@ -474,7 +474,7 @@ void DuktapeVFSSave::SaveTask(void *param)
     }
 
   uint32_t minstackfree = uxTaskGetStackHighWaterMark(NULL);
-  ESP_LOGD(TAG, "DuktapeVFSSave done, min stack free=%u bytes", minstackfree);
+  ESP_LOGD(TAG, "DuktapeVFSSave done, min stack free=%" PRIu32 " bytes", minstackfree);
   vTaskDelete(NULL);
   }
 

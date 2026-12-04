@@ -31,6 +31,9 @@
 #include "ovms_log.h"
 static const char *TAG = "cellular";
 
+// ESP-IDF v5 moved the UART interrupt enable masks out of driver/uart.h:
+#include "soc/uart_reg.h"
+
 #include <string.h>
 #include <algorithm>
 #include <functional>
@@ -318,7 +321,7 @@ void modem::Task()
   if (MyBoot.IsShuttingDown()) MyBoot.ShutdownReady(TAG);
 
   uint32_t minstackfree = uxTaskGetStackHighWaterMark(NULL);
-  ESP_LOGD(TAG, "UART task done, min stack free=%u", minstackfree);
+  ESP_LOGD(TAG, "UART task done, min stack free=%" PRIu32, minstackfree);
   vTaskDelete(NULL);
   }
 

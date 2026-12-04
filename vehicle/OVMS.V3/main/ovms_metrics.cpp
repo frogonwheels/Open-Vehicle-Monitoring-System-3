@@ -2155,7 +2155,10 @@ bool OvmsMetricBool::SetValue(std::string value, metric_unit_t units)
 
 bool OvmsMetricBool::SetValue(const dbcNumber& value, metric_unit_t units)
   {
-  return SetValue((bool)value.GetUnsignedInteger(), units);
+  // Note: bool metrics are unitless, so no unit conversion is done here.
+  // Calling the two-argument SetValue() would need a bool→dbcNumber
+  // conversion, which is ambiguous; use the plain bool setter instead:
+  return SetValue(value.GetUnsignedInteger() != 0);
   }
 
 void OvmsMetricBool::Clear()

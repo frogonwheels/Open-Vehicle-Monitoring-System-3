@@ -587,12 +587,12 @@ void mcp2515::shell_setaccfilter(int verbosity, OvmsWriter* writer, OvmsCommand*
   if (res == ESP_OK)
     {
     writer->printf("Acceptance filter for %s set to:\n"
-      "- mask 1: %08X filters %08X,%08X\n"
-      "- mask 2: %08X filters %08X,%08X,%08X,%08X\n",
+      "- mask 1: %08" PRIX32 " filters %08" PRIX32 ",%08" PRIX32 "\n"
+      "- mask 2: %08" PRIX32 " filters %08" PRIX32 ",%08" PRIX32 ",%08" PRIX32 ",%08" PRIX32 "\n",
       bus,
       cfg.mask[0].u32, cfg.filter[0].u32, cfg.filter[1].u32,
       cfg.mask[1].u32, cfg.filter[2].u32, cfg.filter[3].u32,
-                       cfg.filter[4].u32, cfg.filter[5].u32);
+      cfg.filter[4].u32, cfg.filter[5].u32);
     }
   else
     {

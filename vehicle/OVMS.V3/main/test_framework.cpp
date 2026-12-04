@@ -281,6 +281,11 @@ void test_heapcorruption(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, in
     }
 
   // Simulate out of bounds write:
+  // Note: this access is intentionally out of bounds, it corrupts the heap
+  // canary on purpose to test the integrity check. Newer GCC versions detect
+  // the illegal access at compile time, so silence the check for this test:
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
   membuf = new char[4];
   writer->printf("OK, corrupting heap integrity now at address %p, canary %#0x\n", membuf+4, membuf[4]);
   bak = membuf[4];
@@ -308,6 +313,7 @@ void test_heapcorruption(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, in
     writer->printf("Restored address %p, canary %#0x\n", membuf+4, membuf[4]);
     delete [] membuf;
     }
+#pragma GCC diagnostic pop
 
   delete [] outbuf;
 

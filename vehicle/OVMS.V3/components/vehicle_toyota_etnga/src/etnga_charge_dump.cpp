@@ -53,7 +53,7 @@ void OvmsVehicleToyotaETNGA::IncomingDumpSuccess(uint16_t type, uint32_t module_
         m_dump_results[pid] = data;
     }
     if (--m_dump_remaining <= 0)
-        ESP_LOGI(TAG, "Charge-fault DID dump complete (%d DIDs captured)", (int) m_dump_results.size());
+        ESP_LOGI(TAG, "Charge-fault DID dump complete (%zu DIDs captured)", m_dump_results.size());
 }
 
 void OvmsVehicleToyotaETNGA::IncomingDumpFail(uint16_t type, uint32_t module_sent, uint32_t module_rec,
@@ -65,7 +65,7 @@ void OvmsVehicleToyotaETNGA::IncomingDumpFail(uint16_t type, uint32_t module_sen
     }
     ESP_LOGD(TAG, "Charge-fault dump: DID %04X no reply (err %d)", pid, errorcode);
     if (--m_dump_remaining <= 0)
-        ESP_LOGI(TAG, "Charge-fault DID dump complete (%d DIDs)", (int) m_dump_results.size());
+        ESP_LOGI(TAG, "Charge-fault DID dump complete (%zu DIDs)", m_dump_results.size());
 }
 
 // Human-readable decode for the confident DID subset. "" = no confident decode (raw-only).

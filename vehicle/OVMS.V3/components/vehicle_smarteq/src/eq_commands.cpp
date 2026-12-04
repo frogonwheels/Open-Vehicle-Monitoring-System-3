@@ -321,8 +321,8 @@ OvmsVehicle::vehicle_command_t OvmsVehicleSmartEQ::CommandCanWrite(const std::st
 
   // Display parsed values
   writer->printf("Sending CAN command:\n");
-  writer->printf("  txid:    0x%03X\n", txid);
-  writer->printf("  rxid:    0x%03X\n", rxid);
+  writer->printf("  txid:    0x%03" PRIX32 "\n", txid);
+  writer->printf("  rxid:    0x%03" PRIX32 "\n", rxid);
   writer->printf("  data:    ");
   for (size_t i = 0; i < hexbytes.size(); i++) {
     writer->printf("%s", hexbytes[i].c_str());
@@ -354,8 +354,8 @@ void OvmsVehicleSmartEQ::xsq_tpms_set(int verbosity, OvmsWriter* writer, OvmsCom
   OvmsVehicleSmartEQ* smarteq = GetInstance(writer);
   if (!smarteq)
     return;
-  
-    smarteq->CommandTPMSset(verbosity, writer);
+
+  smarteq->CommandTPMSset(verbosity, writer);
 }
 
 OvmsVehicle::vehicle_command_t OvmsVehicleSmartEQ::CommandTPMSset(int verbosity, OvmsWriter* writer) {

@@ -372,7 +372,7 @@ void OvmsVehicleSmartEQ::ReCalcADCfactor(float can12V, OvmsWriter* writer) {
       MyConfig.SetParamValueBool("xsq", "calc.adcfactor", false);
     }
     ESP_LOGI(TAG, "New ADC factor stored: %.3f (prev %.3f, V_batt %.2fV)", adc_factor_new, adc_factor_prev, can12V);
-    if (writer) writer->printf("New ADC factor stored: %.3f (prev %.3f, history size %u)\n", adc_factor_new, adc_factor_prev, (unsigned)n);
+    if (writer) writer->printf("New ADC factor stored: %.3f (prev %.3f, history size %zu)\n", adc_factor_new, adc_factor_prev, n);
     // Send data log XSQ-ADC-FactorLog
     // V1: <new factor>,<prev factor>
     MyNotify.NotifyStringf("data", "xsq.adc.log.factor", "XSQ-ADC-FactorLog,1,%d,%.3f,%.3f", 86400 * 30, adc_factor_new, adc_factor_prev);

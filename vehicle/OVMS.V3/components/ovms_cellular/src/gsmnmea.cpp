@@ -161,9 +161,9 @@ void GsmNMEA::IncomingLine(const std::string line)
       // no of sats
       if (std::getline(sentence, token, ','))
         satcnt = atoi(token.c_str());
-        if (std::getline(sentence, token, ','))  satcnt += atoi(token.c_str());
-        if (std::getline(sentence, token, ','))  satcnt += atoi(token.c_str());
-        if (std::getline(sentence, token, ','))  satcnt += atoi(token.c_str());
+      if (std::getline(sentence, token, ','))  satcnt += atoi(token.c_str());
+      if (std::getline(sentence, token, ','))  satcnt += atoi(token.c_str());
+      if (std::getline(sentence, token, ','))  satcnt += atoi(token.c_str());
 
       if (std::getline(sentence, token, ','))
         lat = atof(token.c_str());

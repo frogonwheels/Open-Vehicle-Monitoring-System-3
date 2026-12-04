@@ -1425,7 +1425,7 @@ void OvmsCommandApp::LogTask()
   if (cmd.type == LogTaskCmd::LTC_Exit && cmd.data.cmdack)
     cmd.data.cmdack->Give();
   uint32_t minstackfree = uxTaskGetStackHighWaterMark(NULL);
-  ESP_LOGD(TAG, "LogTask done, min stack free=%u", minstackfree);
+  ESP_LOGD(TAG, "LogTask done, min stack free=%" PRIu32, minstackfree);
   vTaskDelete(NULL);
   }
 
@@ -1716,7 +1716,7 @@ void OvmsCommandApp::ExpireTask(void* data)
   MyCommandApp.ExpireLogFiles(0, NULL, keepdays);
   MyCommandApp.m_expiretask = 0;
   uint32_t minstackfree = uxTaskGetStackHighWaterMark(NULL);
-  ESP_LOGD(TAG, "ExpireTask done, min stack free=%u", minstackfree);
+  ESP_LOGD(TAG, "ExpireTask done, min stack free=%" PRIu32, minstackfree);
   vTaskDelete(NULL);
   }
 

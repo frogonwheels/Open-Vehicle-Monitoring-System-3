@@ -69,8 +69,8 @@ void OvmsVehicleSmartEQ::xsq_trip_counters(int verbosity, OvmsWriter* writer, Ov
   OvmsVehicleSmartEQ* smarteq = GetInstance(writer);
   if (!smarteq)
     return;
-	
-    smarteq->CommandTripCounters(verbosity, writer);
+
+  smarteq->CommandTripCounters(verbosity, writer);
 }
 OvmsVehicle::vehicle_command_t OvmsVehicleSmartEQ::CommandTripCounters(int verbosity, OvmsWriter* writer, const char* title) {
     metric_unit_t rangeUnit = (MyConfig.GetParamValue("vehicle", "units.distance") == "M") ? Miles : Kilometers;
@@ -95,8 +95,8 @@ void OvmsVehicleSmartEQ::xsq_trip_total(int verbosity, OvmsWriter* writer, OvmsC
   OvmsVehicleSmartEQ* smarteq = GetInstance(writer);
   if (!smarteq)
     return;
-  
-    smarteq->CommandTripTotal(verbosity, writer);
+
+  smarteq->CommandTripTotal(verbosity, writer);
 }
 OvmsVehicle::vehicle_command_t OvmsVehicleSmartEQ::CommandTripTotal(int verbosity, OvmsWriter* writer) {
     metric_unit_t rangeUnit = (MyConfig.GetParamValue("vehicle", "units.distance") == "M") ? Miles : Kilometers;
@@ -121,8 +121,8 @@ void OvmsVehicleSmartEQ::xsq_maintenance(int verbosity, OvmsWriter* writer, Ovms
   OvmsVehicleSmartEQ* smarteq = GetInstance(writer);
   if (!smarteq)
     return;
-  
-    smarteq->CommandMaintenance(verbosity, writer);
+
+  smarteq->CommandMaintenance(verbosity, writer);
 }
 OvmsVehicle::vehicle_command_t OvmsVehicleSmartEQ::CommandMaintenance(int verbosity, OvmsWriter* writer) {
     writer->puts("Maintenance values:");    
@@ -183,8 +183,8 @@ void OvmsVehicleSmartEQ::xsq_hvcycles(int verbosity, OvmsWriter* writer, OvmsCom
   OvmsVehicleSmartEQ* smarteq = GetInstance(writer);
   if (!smarteq)
     return;
-  
-    smarteq->CommandHVCycles(verbosity, writer, false);
+
+  smarteq->CommandHVCycles(verbosity, writer, false);
 }
 
 OvmsVehicle::vehicle_command_t OvmsVehicleSmartEQ::CommandHVCycles(int verbosity, OvmsWriter* writer, bool alert) {
@@ -206,7 +206,7 @@ OvmsVehicle::vehicle_command_t OvmsVehicleSmartEQ::CommandHVCycles(int verbosity
   if (!alert)
     writer->puts("Note: If you see the counted consumed cycles fast increasing, please check the vehicle and contact support if this happens repeatedly!\n");
   if (mt_bms_contactor_cycles->GetElemValue(2) > m_above_cycles)
-    writer->printf("Warning: The counted consumed cycles are above %d which is more than expected for a healthy HV contactor - please check the vehicle and contact support if this happens repeatedly!\n", m_above_cycles);
+    writer->printf("Warning: The counted consumed cycles are above %" PRId32 " which is more than expected for a healthy HV contactor - please check the vehicle and contact support if this happens repeatedly!\n", m_above_cycles);
   return Success;
 }
 

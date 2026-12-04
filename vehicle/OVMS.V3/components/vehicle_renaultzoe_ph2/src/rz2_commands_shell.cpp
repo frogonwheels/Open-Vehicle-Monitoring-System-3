@@ -188,7 +188,7 @@ void OvmsVehicleRenaultZoePh2::CommandDebug(int verbosity, OvmsWriter *writer, O
         {
             runtime_seconds = (xTaskGetTickCount() * portTICK_PERIOD_MS - rz2->m_dcdc_start_time) / 1000;
         }
-        writer->printf("DCDC runtime: %u seconds (%u:%02u)\n",
+        writer->printf("DCDC runtime: %" PRIu32 " seconds (%" PRIu32 ":%02" PRIu32 ")\n",
                        runtime_seconds, runtime_seconds / 60, runtime_seconds % 60);
     }
     else

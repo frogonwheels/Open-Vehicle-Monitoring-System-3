@@ -195,7 +195,7 @@ void ota_flash_vfs(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, int argc
 
   if (ds.st_size > target->size)
     {
-    writer->printf("Error: target partition too small (%u bytes capacity) - aborting\n", target->size);
+    writer->printf("Error: target partition too small (%" PRIu32 " bytes capacity) - aborting\n", target->size);
     if (target->size < 0x700000)
       {
       writer->puts("Consider upgrading your partitioning scheme to v3-35.");
@@ -358,7 +358,7 @@ void ota_flash_http(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, int arg
     if (expected > target->size)
       {
       MyOTA.ClearFlashStatus();
-      writer->printf("Error: target partition too small (%u bytes capacity) - aborting\n", target->size);
+      writer->printf("Error: target partition too small (%" PRIu32 " bytes capacity) - aborting\n", target->size);
       if (target->size < 0x700000)
         {
         writer->puts("Consider upgrading your partitioning scheme to v3-35.");
@@ -412,7 +412,7 @@ void ota_flash_http(int verbosity, OvmsWriter* writer, OvmsCommand* cmd, int arg
     if (expected > target->size)
       {
       MyOTA.ClearFlashStatus();
-      writer->printf("Error: target partition too small (%u bytes capacity) - aborting\n", target->size);
+      writer->printf("Error: target partition too small (%" PRIu32 " bytes capacity) - aborting\n", target->size);
       if (target->size < 0x700000)
         {
         writer->puts("Consider upgrading your partitioning scheme to v3-35.");
@@ -1125,11 +1125,11 @@ bool OvmsOTA::AutoFlashSD()
     fclose(f);
     return false;
     }
-  ESP_LOGW(TAG, "AutoFlashSD Source image is %d bytes in size",(int)ds.st_size);
+  ESP_LOGW(TAG, "AutoFlashSD Source image is %ld bytes in size", ds.st_size);
 
   if (ds.st_size > target->size)
     {
-    ESP_LOGE(TAG, "Error: target partition too small (%u bytes capacity) - aborting\n", target->size);
+    ESP_LOGE(TAG, "Error: target partition too small (%" PRIu32 " bytes capacity) - aborting\n", target->size);
     if (target->size < 0x700000)
       {
       ESP_LOGE(TAG, "Consider upgrading your partitioning scheme to v3-35.");
@@ -1586,7 +1586,7 @@ esp_err_t OvmsOTA::StreamFlashBegin(size_t expected_size, std::string& errmsg)
   if (expected_size > 0 && expected_size > target->size)
     {
     char buf[128];
-    snprintf(buf, sizeof(buf), "target partition too small (%u bytes capacity) - aborting", target->size);
+    snprintf(buf, sizeof(buf), "target partition too small (%" PRIu32 " bytes capacity) - aborting", target->size);
     errmsg = buf;
     if (target->size < 0x700000)
       SendPartitionTypeAlert(true);
@@ -1867,7 +1867,7 @@ bool OvmsOTA::AutoFlash(bool force)
     if (expected > target->size)
       {
       ClearFlashStatus();
-      ESP_LOGE(TAG, "Error: target partition too small (%u bytes capacity) - aborting\n", target->size);
+      ESP_LOGE(TAG, "Error: target partition too small (%" PRIu32 " bytes capacity) - aborting\n", target->size);
       if (target->size < 0x700000)
         {
         ESP_LOGE(TAG, "Consider upgrading your partitioning scheme to v3-35.");
@@ -1921,7 +1921,7 @@ bool OvmsOTA::AutoFlash(bool force)
     if (expected > target->size)
       {
       ClearFlashStatus();
-      ESP_LOGE(TAG, "Error: target partition too small (%u bytes capacity) - aborting\n", target->size);
+      ESP_LOGE(TAG, "Error: target partition too small (%" PRIu32 " bytes capacity) - aborting\n", target->size);
       if (target->size < 0x700000)
         {
         ESP_LOGE(TAG, "Consider upgrading your partitioning scheme to v3-35.");

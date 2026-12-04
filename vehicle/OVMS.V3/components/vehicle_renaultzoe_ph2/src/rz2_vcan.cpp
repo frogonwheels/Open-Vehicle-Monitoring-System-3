@@ -383,7 +383,7 @@ void OvmsVehicleRenaultZoePh2::IncomingFrameCan1(CAN_frame_t *p_frame)
         }
         else
         {
-          ESP_LOGD_RZ2(TAG, "Remote lighting button pressed, but ignoring due to debounce (last trigger %dms ago)",
+          ESP_LOGD_RZ2(TAG, "Remote lighting button pressed, but ignoring due to debounce (last trigger %" PRIu32 "ms ago)",
                    time_since_last_trigger);
         }
       }

@@ -78,10 +78,10 @@ void OvmsVehicleToyotaETNGA::ChargeIoTask()
                 size_t n = fwrite(job->data.data(), 1, job->data.size(), f);
                 fclose(f);
                 if (n != job->data.size())
-                    ESP_LOGW(TAG, "charge-io: short write %s (%u/%u)", job->path.c_str(),
-                        (unsigned)n, (unsigned)job->data.size());
+                    ESP_LOGW(TAG, "charge-io: short write %s (%zu/%zu)", job->path.c_str(),
+                        n, job->data.size());
                 else
-                    ESP_LOGD(TAG, "charge-io: wrote %u B to %s", (unsigned)n, job->path.c_str());
+                    ESP_LOGD(TAG, "charge-io: wrote %zu B to %s", n, job->path.c_str());
                 if (!job->prune_dir.empty()) PruneChargeReports(job->prune_dir);
             } else {
                 ESP_LOGW(TAG, "charge-io: cannot open %s", job->path.c_str());
@@ -110,7 +110,7 @@ bool OvmsVehicleToyotaETNGA::ChargeIoEnqueue(etnga_io_job* job)
     StartChargeIoTask();
     if (!m_io_queue || !m_io_task || xQueueSend(m_io_queue, &job, 0) != pdTRUE) {
         m_io_dropcnt++;
-        ESP_LOGW(TAG, "charge-io: queue full or worker not running, dropped write to %s (dropcnt=%u)",
+        ESP_LOGW(TAG, "charge-io: queue full or worker not running, dropped write to %s (dropcnt=%" PRIu32 ")",
             job->path.c_str(), m_io_dropcnt);
         delete job;
         return false;

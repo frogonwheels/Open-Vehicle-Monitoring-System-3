@@ -84,6 +84,13 @@
 #define WOLFSSL_SHA224
 //#define WOLFSSL_SHA3
 #define WOLFSSL_SHA384
+// WOLFSSL_CERT_EXT enables DecodedCert fields sized by CertName (e.g.
+// issRaw), but CertName itself only exists with WOLFSSL_CERT_GEN /
+// OPENSSL_EXTRA. The wolfssl component used to pass WOLFSSL_CERT_GEN only on
+// its own command line, which broke every external consumer of the headers
+// (wolfssh, console_ssh) with "'CertName' undeclared". Define it here so all
+// users see a consistent DecodedCert layout.
+#define WOLFSSL_CERT_GEN
 #define WOLFSSL_CERT_EXT
 #define NO_WOLFSSL_STUB
 #define WOLFSSL_OLD_PRIME_CHECK

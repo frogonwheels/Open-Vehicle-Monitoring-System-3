@@ -37,8 +37,8 @@ static const char *TAG = "v-smarteq";
 // Abort frame processing early on short DLC.
 #define REQ_DLC(minlen)                                                \
   if (p_frame->FIR.B.DLC < (minlen)) {                                 \
-    ESP_LOGV(TAG,"CAN %03X: DLC %u < %u -> ignore frame",              \
-      p_frame->MsgID, p_frame->FIR.B.DLC, (unsigned)(minlen));         \
+    ESP_LOGV(TAG,"CAN %03" PRIX32 ": DLC %u < %u -> ignore frame",     \
+      p_frame->MsgID, p_frame->FIR.B.DLC, minlen);                     \
     return;                                                            \
   }
 
@@ -316,6 +316,6 @@ void OvmsVehicleSmartEQ::smartCAN2Metrics()
     mt_reset_energy->SetValue(can_trip_energy);
   mt_reset_speed->SetValue(can_avg_speed);
   char serial_str[16];
-  snprintf(serial_str, sizeof(serial_str), "%u", can_bat_serial);
+  snprintf(serial_str, sizeof(serial_str), "%" PRIu32, can_bat_serial);
   mt_bat_serial->SetValue(serial_str);
 }

@@ -77,7 +77,7 @@ void OvmsVehicleRenaultZoePh2::SendDCDCMessage()
   if (result == ESP_OK || result == ESP_QUEUED)
   {
     ESP_LOGV_RZ2(TAG, "DCDC message sent (result: %d)", result);
-    ESP_LOGD_RZ2(TAG, "DCDC: Message sent successfully, mode=%s, runtime=%us, soc=%.1f%%, 12v=%.2fV",
+    ESP_LOGD_RZ2(TAG, "DCDC: Message sent successfully, mode=%s, runtime=%" PRIu32 "s, soc=%.1f%%, 12v=%.2fV",
              m_dcdc_manual_enabled ? "manual" : (m_dcdc_after_ignition_active ? "after-ignition" : "auto"),
              (xTaskGetTickCount() * portTICK_PERIOD_MS - m_dcdc_start_time) / 1000,
              StandardMetrics.ms_v_bat_soc->AsFloat(0),
@@ -86,7 +86,7 @@ void OvmsVehicleRenaultZoePh2::SendDCDCMessage()
   else
   {
     ESP_LOGD_RZ2(TAG, "DCDC message send failed (result: %d), will retry in 1 second", result);
-    ESP_LOGW(TAG, "DCDC: CAN transmission failed, mode=%s, runtime=%us",
+    ESP_LOGW(TAG, "DCDC: CAN transmission failed, mode=%s, runtime=%" PRIu32 "s",
              m_dcdc_manual_enabled ? "manual" : (m_dcdc_after_ignition_active ? "after-ignition" : "auto"),
              (xTaskGetTickCount() * portTICK_PERIOD_MS - m_dcdc_start_time) / 1000);
   }
@@ -148,7 +148,7 @@ void OvmsVehicleRenaultZoePh2::DisableDCDC()
     runtime_seconds = (xTaskGetTickCount() * portTICK_PERIOD_MS - m_dcdc_start_time) / 1000;
   }
 
-  ESP_LOGI(TAG, "DCDC: Disabling converter keepalive, mode=%s, runtime=%us, soc=%.1f%%, 12v=%.2fV",
+  ESP_LOGI(TAG, "DCDC: Disabling converter keepalive, mode=%s, runtime=%" PRIu32 "s, soc=%.1f%%, 12v=%.2fV",
            m_dcdc_manual_enabled ? "manual" : (m_dcdc_after_ignition_active ? "after-ignition" : "auto"),
            runtime_seconds,
            StandardMetrics.ms_v_bat_soc->AsFloat(0),
@@ -183,7 +183,7 @@ void OvmsVehicleRenaultZoePh2::CheckAutoRecharge()
   // Check if DCDC is active and needs to be stopped
   if (m_dcdc_active)
   {
-    ESP_LOGD_RZ2(TAG, "DCDC: CheckAutoRecharge - active check, ignition=%d, charging=%d, hvac=%d, runtime=%us",
+    ESP_LOGD_RZ2(TAG, "DCDC: CheckAutoRecharge - active check, ignition=%d, charging=%d, hvac=%d, runtime=%" PRIu32 "s",
              is_ignition_on, is_charging, is_hvac_active,
              (currentTime - m_dcdc_start_time) / 1000);
 

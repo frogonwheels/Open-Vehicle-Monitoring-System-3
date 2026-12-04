@@ -178,7 +178,7 @@ void BackgroundShell::Execute(int argc, const char * const * argv)
 
   // log execution stats:
   uint32_t minstackfree = uxTaskGetStackHighWaterMark(NULL);
-  ESP_LOGD(TAG, "Command '%s' done: %.1f seconds run time, output size %u bytes, min stack free %u bytes",
+  ESP_LOGD(TAG, "Command '%s' done: %.1f seconds run time, output size %zu bytes, min stack free %" PRIu32 " bytes",
     m_cmd_fullname.c_str(), (float)(t_done-t_start)/1000, m_output.size(), minstackfree);
   }
 

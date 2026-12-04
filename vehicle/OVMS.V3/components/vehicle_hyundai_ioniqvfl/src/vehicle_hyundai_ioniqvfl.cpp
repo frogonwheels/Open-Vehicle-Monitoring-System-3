@@ -246,7 +246,7 @@ void OvmsVehicleHyundaiVFL::IncomingPollReply(const OvmsPoller::poll_job_t &job,
     return;
 
   // response complete:
-  ESP_LOGV(TAG, "IncomingPollReply: ModuleID: %02X  PID %02X: len=%d %s", job.moduleid_rec, job.pid, m_rxbuf.size(), hexencode(m_rxbuf).c_str());
+  ESP_LOGV(TAG, "IncomingPollReply: ModuleID: %02" PRIX32 "  PID %02X: len=%d %s", job.moduleid_rec, job.pid, m_rxbuf.size(), hexencode(m_rxbuf).c_str());
   switch (job.pid)
   {
     case 0x01:

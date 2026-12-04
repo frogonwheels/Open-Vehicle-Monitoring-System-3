@@ -82,7 +82,7 @@ void OvmsVehicleFiatEDoblo::Ticker60(uint32_t ticker)
   if((m_lastCanFrameTime + 60) < monotonictime)
     {
       StandardMetrics.ms_v_env_awake->SetValue(false);
-      ESP_LOGD(TAG, "No CAN frame received since %d sec, so the car is off (%d %d).", ((int32_t)monotonictime - (int32_t)m_lastCanFrameTime), monotonictime, m_lastCanFrameTime);
+      ESP_LOGD(TAG, "No CAN frame received since %" PRId32 " sec, so the car is off (%" PRIu32 " %" PRIu32 ").", (int32_t)monotonictime - (int32_t)m_lastCanFrameTime, monotonictime, m_lastCanFrameTime);
 
       StandardMetrics.ms_v_env_on->SetValue(false);
       StandardMetrics.ms_v_pos_speed->SetValue(0);
@@ -139,7 +139,7 @@ void OvmsVehicleFiatEDoblo::IncomingFrameCan1(CAN_frame_t* p_frame)
 
   m_lastCanFrameTime = monotonictime;
   if(IsPollState_Off()){
-    ESP_LOGI(TAG, "waking up by CAN frame %x", p_frame->MsgID);
+    ESP_LOGI(TAG, "waking up by CAN frame %" PRIx32, p_frame->MsgID);
     PollState_Charging();
   }
   
@@ -304,8 +304,8 @@ void OvmsVehicleFiatEDoblo::IncomingPollReply(const OvmsPoller::poll_job_t &job,
     IncomingVINPoll(job, data, length);
     break;
   default:
-    ESP_LOGI(TAG, "unexpected poll reply on ID 0x%4x (pid = 0x%4x, len = %d)", job.moduleid_rec, job.pid, length);
-    ESP_LOGI(TAG, "unexpected poll reply 0x%4x (pid = 0x%x, len = %d): 0x%2x %c 0x%2x %c 0x%2x %c 0x%2x %c  0x%2x %c 0x%2x %c 0x%2x %c 0x%2x %c",
+    ESP_LOGI(TAG, "unexpected poll reply on ID 0x%4" PRIx32 " (pid = 0x%4x, len = %d)", job.moduleid_rec, job.pid, length);
+    ESP_LOGI(TAG, "unexpected poll reply 0x%4" PRIx32 " (pid = 0x%x, len = %d): 0x%2x %c 0x%2x %c 0x%2x %c 0x%2x %c  0x%2x %c 0x%2x %c 0x%2x %c 0x%2x %c",
              job.moduleid_rec, job.pid, length,
              data[0], (char)data[0],
              data[1], (char)data[1],
@@ -339,7 +339,7 @@ void OvmsVehicleFiatEDoblo::IncomingVINPoll(const OvmsPoller::poll_job_t &job, u
       StdMetrics.ms_v_vin->SetValue(m_vin);
     }
   }else{
-    ESP_LOGI(TAG, "unexpected poll reply 0x%4x (pid = 0x%x, len = %d): 0x%2x %c 0x%2x %c 0x%2x %c 0x%2x %c  0x%2x %c 0x%2x %c 0x%2x %c 0x%2x %c",
+    ESP_LOGI(TAG, "unexpected poll reply 0x%4" PRIx32 " (pid = 0x%x, len = %d): 0x%2x %c 0x%2x %c 0x%2x %c 0x%2x %c  0x%2x %c 0x%2x %c 0x%2x %c 0x%2x %c",
              job.moduleid_rec, job.pid, length,
              data[0], (char)data[0],
              data[1], (char)data[1],
@@ -406,8 +406,8 @@ void OvmsVehicleFiatEDoblo::IncomingBatteryPoll(const OvmsPoller::poll_job_t &jo
     break;
 
   default:
-    ESP_LOGD(TAG, "unexpected battery poll reply on ID 0x%4x (pid = 0x%4x, len = %d)", job.moduleid_rec, job.pid, length);
-    ESP_LOGD(TAG, "poll reply 0x%4x (pid = 0x%x, len = %d): 0x%2x 0x%2x 0x%2x 0x%2x  0x%2x 0x%2x 0x%2x 0x%2x", job.moduleid_rec, job.pid, length, data[0], data[1], data[2], data[3], data[4], data[5], data[6], data[7]);
+    ESP_LOGD(TAG, "unexpected battery poll reply on ID 0x%4" PRIx32 " (pid = 0x%4x, len = %d)", job.moduleid_rec, job.pid, length);
+    ESP_LOGD(TAG, "poll reply 0x%4" PRIx32 " (pid = 0x%x, len = %d): 0x%2x 0x%2x 0x%2x 0x%2x  0x%2x 0x%2x 0x%2x 0x%2x", job.moduleid_rec, job.pid, length, data[0], data[1], data[2], data[3], data[4], data[5], data[6], data[7]);
   }
 }
 
@@ -438,7 +438,7 @@ void OvmsVehicleFiatEDoblo::IncomingVCUPoll(const OvmsPoller::poll_job_t &job, u
     break;
     
   default:
-    ESP_LOGI(TAG, "unexpected VCU poll reply on ID 0x%4x (pid = 0x%0x, len = %d) %x %x  %i", job.moduleid_rec, job.pid, length, data[0], data[1], (((uint32_t)data[1] << 8) + data[2]));
+    ESP_LOGI(TAG, "unexpected VCU poll reply on ID 0x%4" PRIx32 " (pid = 0x%0x, len = %d) %x %x  %" PRIu32, job.moduleid_rec, job.pid, length, data[0], data[1], (((uint32_t)data[1] << 8) + data[2]));
     break;
   }
 }

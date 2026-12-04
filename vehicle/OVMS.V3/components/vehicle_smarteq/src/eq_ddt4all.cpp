@@ -572,8 +572,8 @@ void OvmsVehicleSmartEQ::xsq_ddt4list(int verbosity, OvmsWriter* writer, OvmsCom
   OvmsVehicleSmartEQ* smarteq = GetInstance(writer);
   if (!smarteq)
     return;
-  
-    smarteq->CommandDDT4List(verbosity, writer);
+
+  smarteq->CommandDDT4List(verbosity, writer);
 }
 
 OvmsVehicle::vehicle_command_t OvmsVehicleSmartEQ::CommandDDT4List(int verbosity, OvmsWriter* writer) {
