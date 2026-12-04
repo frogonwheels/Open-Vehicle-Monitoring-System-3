@@ -537,7 +537,7 @@ int WebSocketHandler::HandleEvent(int ev, void* p)
 #endif /* MG_VERSION_NUMBER */
       std::string msg;
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-      msg.assign(wm->data.ptr, wm->data.len);
+      msg.assign(wm->data.buf, wm->data.len);
 #else /* MG_VERSION_NUMBER */
       msg.assign((char*) wm->data, wm->size);
 #endif /* MG_VERSION_NUMBER */
@@ -840,11 +840,18 @@ void OvmsWebServer::UpdateTicker(TimerHandle_t timer)
 // Renamed and adapted to new Mongoose mg_str API
 static struct mg_str ovms_mqtt_next_topic_component(struct mg_str *topic) {
   struct mg_str res = *topic;
-  const char *c = mg_strstr(*topic, mg_str("/"));
+  // Mongoose 7.15 has no mg_strstr() any more, find the separator manually:
+  const char *c = NULL;
+  for (size_t i = 0; i < res.len; i++) {
+    if (res.buf[i] == '/') {
+      c = res.buf + i;
+      break;
+    }
+  }
   if (c != NULL) {
-    res.len = (c - topic->ptr);
+    res.len = (size_t) (c - topic->buf);
     topic->len -= (res.len + 1);
-    topic->ptr += (res.len + 1);
+    topic->buf += (res.len + 1);
   } else {
     topic->len = 0;
   }
@@ -863,11 +870,11 @@ int ovms_mqtt_match_topic_expression(struct mg_str exp, struct mg_str topic) {
       if (exp.len == 0) break;
       continue;
     }
-    if (mg_vcmp(&ec, "+") == 0) {
+    if (mg_strcmp(ec, mg_str("+")) == 0) {
       if (tc.len == 0 && topic.len == 0) return 0;
       continue;
     }
-    if (mg_vcmp(&ec, "#") == 0) {
+    if (mg_strcmp(ec, mg_str("#")) == 0) {
       /* Must be the last component in the expression or it's invalid. */
       return (exp.len == 0);
     }

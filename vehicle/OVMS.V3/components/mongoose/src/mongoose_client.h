@@ -36,6 +36,7 @@
 
 #define MG_LOCALS 1
 #include "mongoose.h"
+#include "mg_version.h"
 
 /**
  * MongooseClient: base class for all Mongoose API users to manage shared API access
@@ -94,7 +95,11 @@ class MongooseClient
 
   // Auto-locking wrappers:
   public:
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    void mg_mgr_init(struct mg_mgr *mgr);
+#else
     void mg_mgr_init(struct mg_mgr *mgr, void *user_data);
+#endif
     void mg_mgr_free(struct mg_mgr *mgr);
     time_t mg_mgr_poll(struct mg_mgr *mgr, int milli);
 

@@ -688,12 +688,12 @@ void OvmsWebServer::HandleCfgFirmware(PageEntry_t& p, PageContext_t& c)
 /**
  * AuthorizeMultipart: re-check cookie/apikey auth for a multipart request.
  *
- * Multipart uploads are delivered as MG_EV_HTTP_MULTIPART_* events and never
- * pass through FindPage()/PageEntry::Serve(), so the standard auth check does
- * not run for them. We mirror PageEntry::Serve here: open if no module password
- * is set, else require a valid session cookie or a matching ?apikey= parameter.
+ * Multipart uploads never pass through FindPage()/PageEntry::Serve(), so the
+ * standard auth check does not run for them. We mirror PageEntry::Serve here:
+ * open if no module password is set, else require a valid session cookie or a
+ * matching ?apikey= parameter.
  */
-bool OvmsWebServer::AuthorizeMultipart(http_message *hm)
+bool OvmsWebServer::AuthorizeMultipart(mg_http_message *hm)
 {
   // No module password configured => web access is open:
   if (MyConfig.GetParamValue("password", "module").empty())
@@ -703,7 +703,7 @@ bool OvmsWebServer::AuthorizeMultipart(http_message *hm)
     return true;
   // Or an apikey (= admin password) passed as a query parameter:
   char buf[64];
-  if (mg_get_http_var(&hm->query_string, "apikey", buf, sizeof(buf)) > 0 &&
+  if (mg_http_get_var(&hm->query, "apikey", buf, sizeof(buf)) > 0 &&
       CheckLogin("admin", buf))
     return true;
   return false;
@@ -711,136 +711,93 @@ bool OvmsWebServer::AuthorizeMultipart(http_message *hm)
 
 
 /**
- * HttpFirmwareUpload: streamed multipart firmware upload -> OTA partition
+ * HttpFirmwareUpload: multipart firmware upload -> OTA partition
+ *
+ * Mongoose 7 delivers the complete HTTP request in one MG_EV_HTTP_MSG event.
+ * The body is still in the connection receive buffer, so iterate its multipart
+ * parts and feed the first part carrying a filename to the OTA stream API.
  */
 
-HttpFirmwareUpload::HttpFirmwareUpload(mg_connection* nc, size_t expected_size)
-  : MgHandler(nc)
+void HttpFirmwareUpload::Process(mg_connection* nc, mg_http_message* hm)
 {
-  m_expected = expected_size;
-}
+  // The client passes the image size as ?size=<bytes> so the OTA layer erases
+  // only what's needed (faster start) instead of the whole partition:
+  size_t expected = 0;
+  char sizebuf[24];
+  if (mg_http_get_var(&hm->query, "size", sizebuf, sizeof(sizebuf)) > 0)
+    expected = (size_t) strtoul(sizebuf, NULL, 10);
 
-HttpFirmwareUpload::~HttpFirmwareUpload()
-{
-  // Safety net: if the connection died mid-stream, discard the flash session:
-  if (m_flashing)
-    MyOTA.StreamFlashAbort();
-}
+  bool flashing = false;
+  bool ok = false;
+  size_t received = 0;
+  std::string target;
+  std::string err;
+  int code = 200;
+  std::string response;
 
-void HttpFirmwareUpload::Respond(int code, const std::string& text)
-{
-  if (m_responded || !m_nc)
-    return;
-  m_responded = true;
-  mg_send_head(m_nc, code, (int64_t) text.size(), "Content-Type: text/plain; charset=utf-8");
-  mg_send(m_nc, text.data(), (int) text.size());
-  m_nc->flags |= MG_F_SEND_AND_CLOSE;
-}
+  size_t ofs = 0;
+  struct mg_http_part part;
+  while ((ofs = mg_http_next_multipart(hm->body, ofs, &part)) > 0) {
+    // Only act on the first part carrying a filename (the image); ignore any
+    // other form fields, and any further parts once we're done:
+    if (part.filename.len == 0 || flashing || ok)
+      continue;
 
-int HttpFirmwareUpload::HandleEvent(int ev, void* p)
-{
-  switch (ev)
-  {
-    case MG_EV_HTTP_PART_BEGIN:
-    {
-      struct mg_http_multipart_part* mp = (struct mg_http_multipart_part*) p;
-      // Only act on the first part carrying a filename (the image); ignore any
-      // other form fields, and any further parts once we're busy/done:
-      if (m_flashing || m_ok || m_responded)
-        break;
-      if (mp->file_name == NULL || mp->file_name[0] == 0)
-        break;
-      std::string err;
-      if (MyOTA.StreamFlashBegin(m_expected, err) != ESP_OK) {
-        ESP_LOGW(TAG, "Firmware upload: cannot start flash: %s", err.c_str());
-        Respond(409, "Error: " + err + "\n");
-      }
-      else {
-        m_flashing = true;
-        m_size = 0;
-        ESP_LOGI(TAG, "Firmware upload: receiving '%s'", mp->file_name);
-      }
+    if (MyOTA.StreamFlashBegin(expected, err) != ESP_OK) {
+      ESP_LOGW(TAG, "Firmware upload: cannot start flash: %s", err.c_str());
+      code = 409;
+      response = "Error: " + err + "\n";
       break;
     }
+    flashing = true;
+    received = 0;
+    ESP_LOGI(TAG, "Firmware upload: receiving '%.*s'",
+      (int) part.filename.len, part.filename.buf);
 
-    case MG_EV_HTTP_PART_DATA:
-    {
-      struct mg_http_multipart_part* mp = (struct mg_http_multipart_part*) p;
-      if (!m_flashing)
-        break;
-      std::string err;
-      if (MyOTA.StreamFlashWrite(mp->data.p, mp->data.len, err) != ESP_OK) {
-        // StreamFlashWrite() has already aborted & unlocked the session:
-        m_flashing = false;
-        ESP_LOGE(TAG, "Firmware upload: flash write failed: %s", err.c_str());
-        Respond(500, "Error: " + err + "\n");
-      }
-      else {
-        m_size += mp->data.len;
-      }
+    if (MyOTA.StreamFlashWrite(part.body.buf, part.body.len, err) != ESP_OK) {
+      // StreamFlashWrite() has already aborted & unlocked the session:
+      flashing = false;
+      ESP_LOGE(TAG, "Firmware upload: flash write failed: %s", err.c_str());
+      code = 500;
+      response = "Error: " + err + "\n";
       break;
     }
+    received += part.body.len;
 
-    case MG_EV_HTTP_PART_END:
-    {
-      struct mg_http_multipart_part* mp = (struct mg_http_multipart_part*) p;
-      if (!m_flashing)
-        break;
-      if (mp->status < 0) {
-        // Part was not properly terminated (connection lost): discard.
-        MyOTA.StreamFlashAbort();
-        m_flashing = false;
-        ESP_LOGW(TAG, "Firmware upload: aborted (incomplete part)");
-        Respond(400, "Error: upload aborted\n");
-      }
-      else {
-        std::string err;
-        const char* target = MyOTA.m_stream_target ? MyOTA.m_stream_target->label : "?";
-        if (MyOTA.StreamFlashFinish(err) != ESP_OK) {
-          m_flashing = false;
-          ESP_LOGE(TAG, "Firmware upload: finalise failed: %s", err.c_str());
-          Respond(500, "Error: " + err + "\n");
-        }
-        else {
-          m_flashing = false;
-          m_ok = true;
-          m_target = target;
-          ESP_LOGI(TAG, "Firmware upload: flashed %u bytes, next boot from '%s'",
-                   (unsigned) m_size, m_target.c_str());
-        }
-      }
+    const char* tgt = MyOTA.m_stream_target ? MyOTA.m_stream_target->label : "?";
+    if (MyOTA.StreamFlashFinish(err) != ESP_OK) {
+      flashing = false;
+      ESP_LOGE(TAG, "Firmware upload: finalise failed: %s", err.c_str());
+      code = 500;
+      response = "Error: " + err + "\n";
       break;
     }
-
-    case MG_EV_HTTP_MULTIPART_REQUEST_END:
-    {
-      if (!m_responded) {
-        if (m_ok) {
-          char buf[160];
-          snprintf(buf, sizeof(buf),
-            "OTA flash was successful\n  Flashed %u bytes\n  Next boot will be from '%s'\n",
-            (unsigned) m_size, m_target.c_str());
-          Respond(200, buf);
-        }
-        else {
-          Respond(400, "Error: no firmware file received\n");
-        }
-      }
-      break;
-    }
-
-    case MG_EV_CLOSE:
-    {
-      if (m_flashing) {
-        MyOTA.StreamFlashAbort();
-        m_flashing = false;
-      }
-      break;
-    }
-
-    default:
-      break;
+    flashing = false;
+    ok = true;
+    target = tgt;
+    ESP_LOGI(TAG, "Firmware upload: flashed %u bytes, next boot from '%s'",
+      (unsigned) received, target.c_str());
   }
-  return ev;
+
+  if (flashing) {
+    // Safety net: discard a partially written image:
+    MyOTA.StreamFlashAbort();
+    flashing = false;
+  }
+
+  if (ok) {
+    char buf[160];
+    snprintf(buf, sizeof(buf),
+      "OTA flash was successful\n  Flashed %u bytes\n  Next boot will be from '%s'\n",
+      (unsigned) received, target.c_str());
+    response = buf;
+  }
+  else if (response.empty()) {
+    code = 400;
+    response = "Error: no firmware file received\n";
+  }
+
+  mg_http_reply(nc, code, "Content-Type: text/plain; charset=utf-8\r\n", "%s",
+    response.c_str());
 }
 #endif

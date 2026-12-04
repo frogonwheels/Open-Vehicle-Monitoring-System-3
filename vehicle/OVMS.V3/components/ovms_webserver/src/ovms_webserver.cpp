@@ -293,8 +293,8 @@ void OvmsWebServer::ConfigChanged(std::string event, void* data)
 
     m_file_enable =
       MyConfig.GetParamValueBool("http.server", "enable.files", true);
-    m_file_opts.enable_directory_listing =
-      MyConfig.GetParamValueBool("http.server", "enable.dirlist", true) ? "yes" : "no";
+    m_file_opts.enable_dirlist =
+      MyConfig.GetParamValueBool("http.server", "enable.dirlist", true);
     m_file_opts.document_root =
       strdup(MyConfig.GetParamValue("http.server", "docroot", "/sd").c_str());
 
@@ -638,7 +638,7 @@ void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p)
         c.nc = nc;
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
         c.hm = (struct mg_http_message *) p;
-        if (mg_http_match_uri(c.hm, "/msg")) {
+        if (mg_match(c.hm->uri, mg_str("/msg"), NULL)) {
           // Upgrade to websocket. From now on, a connection is a full-duplex
           // Websocket connection, which will receive MG_EV_WS_MSG events.
           mg_ws_upgrade(c.nc, c.hm, NULL);
@@ -650,13 +650,29 @@ void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p)
 #endif /* MG_VERSION_NUMBER */
         c.session = MyWebServer.GetSession(c.hm);
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-        c.method.assign(c.hm->method.ptr, c.hm->method.len);
-        c.uri.assign(c.hm->uri.ptr, c.hm->uri.len);
+        c.method.assign(c.hm->method.buf, c.hm->method.len);
+        c.uri.assign(c.hm->uri.buf, c.hm->uri.len);
 #else /* MG_VERSION_NUMBER */
         c.method.assign(c.hm->method.p, c.hm->method.len);
         c.uri.assign(c.hm->uri.p, c.hm->uri.len);
 #endif /* MG_VERSION_NUMBER */
         ESP_LOGI(TAG, "HTTP %s %s", c.method.c_str(), c.uri.c_str());
+
+#ifdef CONFIG_OVMS_COMP_OTA
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+        // Firmware upload is not a registered page: handle it here. Mongoose 7
+        // buffers the whole multipart request and delivers it in this event.
+        if (c.method == "POST" && c.uri == "/api/firmware/upload") {
+          if (!MyWebServer.AuthorizeMultipart(c.hm)) {
+            ESP_LOGW(TAG, "Firmware upload: unauthorized");
+            mg_http_reply(c.nc, 401, "", "Unauthorized\n");
+          } else {
+            HttpFirmwareUpload::Process(c.nc, c.hm);
+          }
+          break;
+        }
+#endif /* MG_VERSION_NUMBER */
+#endif // CONFIG_OVMS_COMP_OTA
 
         PageEntry* page = MyWebServer.FindPage(c.uri.c_str());
         if (page) {
@@ -675,8 +691,18 @@ void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p)
             nc->flags |= MG_F_SEND_AND_CLOSE;
 #endif /* MG_VERSION_NUMBER */
           }
+          else if (!MyWebServer.CheckFileAuth(nc, c.hm)) {
+            // CheckFileAuth() has already sent the 401 response
+          }
+          else if (!MyWebServer.m_file_opts.enable_dirlist && !c.uri.empty() &&
+                   c.uri.back() == '/') {
+            mg_http_reply(c.nc, 403, "", "Forbidden\n");
+            }
           else {
-            mg_serve_http(nc, c.hm, MyWebServer.m_file_opts);
+            struct mg_http_serve_opts opts;
+            memset(&opts, 0, sizeof(opts));
+            opts.root_dir = MyWebServer.m_file_opts.document_root;
+            mg_http_serve_dir(nc, c.hm, &opts);
           }
         }
 #endif //MG_ENABLE_FILESYSTEM
@@ -692,7 +718,7 @@ void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p)
       }
       break;
 
-#if MG_ENABLE_HTTP_STREAMING_MULTIPART && defined(CONFIG_OVMS_COMP_OTA)
+#if MG_ENABLE_HTTP_STREAMING_MULTIPART && defined(CONFIG_OVMS_COMP_OTA) && MG_VERSION_NUMBER < MG_VERSION_VAL(7, 0, 0)
     case MG_EV_HTTP_MULTIPART_REQUEST:      // start of a streamed multipart upload
       {
         // No handler attached yet: dispatch by URI & re-check auth here, because
@@ -790,18 +816,15 @@ void PageEntry::Serve(PageContext_t& c)
     }
   }
 #if MG_ENABLE_FILESYSTEM
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
   else if (auth == PageAuth_File)
   {
-    // use mongoose htaccess file based digest auth:
-    mg_serve_http_opts& opts = MyWebServer.m_file_opts;
-    if (!mg_http_is_authorized(c.hm, c.hm->uri,
-        opts.auth_domain, opts.global_auth_file,
-        MG_AUTH_FLAG_IS_GLOBAL_PASS_FILE|MG_AUTH_FLAG_ALLOW_MISSING_FILE))
-    {
-      mg_http_send_digest_auth_request(c.nc, opts.auth_domain);
+    // Mongoose 7 has no built-in htpasswd/digest auth: use the same Basic
+    // authentication as static file serving.
+    if (!MyWebServer.CheckFileAuth(c.nc, c.hm))
       return;
-    }
   }
+#endif
 #endif //MG_ENABLE_FILESYSTEM
 
   // call page handler:
@@ -1003,6 +1026,47 @@ bool OvmsWebServer::CheckLogin(std::string username, std::string password)
   return (adminpass.empty() || (username == "admin" && password == adminpass));
 }
 
+#if MG_ENABLE_FILESYSTEM
+/**
+ * CheckFileAuth: protect static file serving by the module password.
+ *
+ * Mongoose 7 removed the built-in digest/htpasswd authentication of
+ * mg_serve_http_opts, so do a simple HTTP Basic check here. Only the global
+ * admin user is supported; per-directory .htpasswd files are no longer read.
+ * If no module password is configured, access is open (as before).
+ */
+bool OvmsWebServer::CheckFileAuth(mg_connection *nc, mg_http_message *hm)
+{
+  if (!m_file_opts.global_auth_file)
+    return true;
+
+  std::string adminpass = MyConfig.GetParamValue("password", "module");
+  if (adminpass.empty())
+    return true;
+
+  struct mg_str *auth = mg_http_get_header(hm, "Authorization");
+  if (auth && auth->len > 6 && mg_strcasecmp(mg_str_n(auth->buf, 6), mg_str("Basic ")) == 0) {
+    char buf[128];
+    size_t n = mg_base64_decode(auth->buf + 6, auth->len - 6, buf, sizeof(buf) - 1);
+    if (n > 0) {
+      buf[n] = '\0';
+      char *colon = (char *) memchr(buf, ':', n);
+      if (colon) {
+        *colon = '\0';
+        if (CheckLogin(buf, colon + 1))
+          return true;
+      }
+    }
+  }
+
+  std::string hdr = "WWW-Authenticate: Basic realm=\"";
+  hdr += (m_file_opts.auth_domain ? m_file_opts.auth_domain : "ovms");
+  hdr += "\"\r\nContent-Type: text/plain; charset=utf-8\r\n";
+  mg_http_reply(nc, 401, hdr.c_str(), "Unauthorized\n");
+  return false;
+}
+#endif //MG_ENABLE_FILESYSTEM
+
 
 /**
  * GetSession: parses the session cookie and returns a pointer to the session struct
@@ -1026,7 +1090,7 @@ user_session* OvmsWebServer::GetSession(http_message *hm)
   struct mg_str ssid_mgstr = mg_str("");
   ssid_mgstr = mg_http_get_header_var(*cookie_header, mg_str(SESSION_COOKIE_NAME));
   memset(&ssid_buf, 0, sizeof(ssid_buf));
-  memcpy(&ssid_buf, ssid_mgstr.ptr, min(ssid_mgstr.len, sizeof(ssid_buf)));
+  memcpy(&ssid_buf, ssid_mgstr.buf, min(ssid_mgstr.len, sizeof(ssid_buf)));
 #else /* MG_VERSION_NUMBER */
   mg_http_parse_header2(cookie_header, SESSION_COOKIE_NAME, &ssid, sizeof(ssid_buf));
 #endif /* MG_VERSION_NUMBER */
@@ -1090,7 +1154,7 @@ user_session* OvmsWebServer::CreateSession(const http_message *hm)
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
   mg_sha1_ctx ctx;
   mg_sha1_init(&ctx);
-  mg_sha1_update(&ctx, (const unsigned char *) hm->message.ptr, hm->message.len);
+  mg_sha1_update(&ctx, (const unsigned char *) hm->message.buf, hm->message.len);
   mg_sha1_update(&ctx, (const unsigned char *) m_sessions, sizeof(m_sessions));
 #else /* MG_VERSION_NUMBER */
   cs_sha1_ctx ctx;

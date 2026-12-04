@@ -380,21 +380,35 @@ class HttpStringSenderT : public MgHandler
     {
       switch (ev)
       {
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+        case MG_EV_WRITE:         // last transmission has finished
+#else /* MG_VERSION_NUMBER */
         case MG_EV_SEND:          // last transmission has finished
+#endif /* MG_VERSION_NUMBER */
         {
           if (m_sent < m_msg->size()) {
             // send next chunk:
             size_t remain = m_msg->size() - m_sent;
             size_t len = (remain < (size_t) XFER_CHUNK_SIZE) ? remain : (size_t) XFER_CHUNK_SIZE;
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+            mg_http_write_chunk(m_nc, (const char*) m_msg->data() + m_sent, len);
+#else /* MG_VERSION_NUMBER */
             mg_send_http_chunk(m_nc, (const char*) m_msg->data() + m_sent, len);
+#endif /* MG_VERSION_NUMBER */
             m_sent += len;
             ESP_EARLY_LOGV("webserver", "HttpStringSender[%p] msg=%p sent %d/%d", m_nc, m_msg, m_sent, m_msg->size());
           }
           else {
             // done:
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+            if (!m_keepalive)
+              m_nc->is_draining = 1;
+            mg_http_write_chunk(m_nc, "", 0);
+#else /* MG_VERSION_NUMBER */
             if (!m_keepalive)
               m_nc->flags |= MG_F_SEND_AND_CLOSE;
             mg_send_http_chunk(m_nc, "", 0);
+#endif /* MG_VERSION_NUMBER */
             ESP_EARLY_LOGV("webserver", "HttpStringSender[%p]: done msg=%p, %d bytes sent", m_nc, m_msg, m_sent);
             delete this;
           }
@@ -553,33 +567,18 @@ class HttpCommandStream : public OvmsShell, public MgHandler
 
 #ifdef CONFIG_OVMS_COMP_OTA
 /**
- * HttpFirmwareUpload: receive a streamed multipart firmware upload and flash it
- *  directly into the inactive OTA partition (no SD card needed).
+ * HttpFirmwareUpload: receive a multipart firmware upload and flash it directly
+ *  into the inactive OTA partition (no SD card needed).
  *
- * Created by EventHandler() on an authorized MG_EV_HTTP_MULTIPART_REQUEST for the
- *  upload endpoint; it then consumes the MG_EV_HTTP_PART_* events, feeding the
- *  image to MyOTA.StreamFlash*(). The firmware part is the first part carrying a
- *  filename; other form fields are ignored.
+ * Mongoose 7 buffers the complete HTTP request and delivers it as a single
+ *  MG_EV_HTTP_MSG event (there is no streaming multipart API any more).
+ *  Process() iterates the multipart parts, feeds the first file part to
+ *  MyOTA.StreamFlash*() and sends the final HTTP response.
  */
-class HttpFirmwareUpload : public MgHandler
+class HttpFirmwareUpload
 {
   public:
-    HttpFirmwareUpload(mg_connection* nc, size_t expected_size = 0);
-    ~HttpFirmwareUpload();
-
-  public:
-    int HandleEvent(int ev, void* p);
-
-  protected:
-    void Respond(int code, const std::string& text);
-
-  protected:
-    bool                      m_flashing = false;     // a StreamFlash session is open
-    bool                      m_responded = false;    // HTTP response already sent
-    bool                      m_ok = false;           // image received & flashed
-    size_t                    m_expected = 0;         // image size from ?size= (0 = unknown)
-    size_t                    m_size = 0;             // bytes received for the image
-    std::string               m_target;               // target partition label (on success)
+    static void Process(mg_connection* nc, mg_http_message* hm);
 };
 #endif // CONFIG_OVMS_COMP_OTA
 
@@ -643,7 +642,14 @@ class OvmsWebServer : public ExternalRamAllocated, MongooseClient
 #ifdef CONFIG_OVMS_COMP_OTA
     // Authorize a multipart request (e.g. firmware upload). Multipart requests
     // bypass PageEntry::Serve, so the cookie/apikey auth is re-checked here.
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    bool AuthorizeMultipart(mg_http_message *hm);
+#else
     bool AuthorizeMultipart(http_message *hm);
+#endif
+#endif
+#if MG_ENABLE_FILESYSTEM
+    bool CheckFileAuth(mg_connection *nc, mg_http_message *hm);
 #endif
 
   public:
@@ -717,7 +723,16 @@ class OvmsWebServer : public ExternalRamAllocated, MongooseClient
 
 #if MG_ENABLE_FILESYSTEM
     bool                      m_file_enable;
-    mg_serve_http_opts        m_file_opts;
+    // Mongoose 7 dropped the built-in digest auth / directory listing
+    // configuration of mg_serve_http_opts. Keep the OVMS configuration here
+    // and build a mg_http_serve_opts for each request instead.
+    struct ws_file_opts_t {
+      bool                    enable_dirlist = true;
+      char*                   document_root = NULL;
+      char*                   auth_domain = NULL;
+      char*                   per_directory_auth_file = NULL;
+      const char*             global_auth_file = NULL;
+    } m_file_opts;
 #endif //MG_ENABLE_FILESYSTEM
 
     PageMap_t                 m_pagemap;

@@ -86,7 +86,11 @@ void OvmsTelnet::EventHandler(struct mg_connection *nc, int ev, void *p)
       {
       // Reap consoles whose follow task has exited (deferred by MG_EV_CLOSE).
       ReapConsoles();
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+      ConsoleTelnet* child = (ConsoleTelnet*)nc->fn_data;
+#else /* MG_VERSION_NUMBER */
       ConsoleTelnet* child = (ConsoleTelnet*)nc->user_data;
+#endif /* MG_VERSION_NUMBER */
       if (child)
         child->Poll(0);
       }
@@ -117,7 +121,11 @@ void OvmsTelnet::EventHandler(struct mg_connection *nc, int ev, void *p)
 #endif /* MG_VERSION_NUMBER */
       if (child && !CloseConsole(child))
         delete child;   // no follow task: synchronous termination + free
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+      nc->fn_data = NULL;
+#else /* MG_VERSION_NUMBER */
       nc->user_data = NULL;
+#endif /* MG_VERSION_NUMBER */
       }
       break;
 

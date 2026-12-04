@@ -34,11 +34,19 @@
 OvmsRecMutex MongooseClient::m_mongoose_mutex __attribute__ ((init_priority (500)));
 // Note: init priority may be adjusted if needed, just needs to be lower than any sub class
 
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+void MongooseClient::mg_mgr_init(struct mg_mgr *mgr)
+  {
+  auto lock = MongooseLock();
+  ::mg_mgr_init(mgr);
+  }
+#else /* MG_VERSION_NUMBER */
 void MongooseClient::mg_mgr_init(struct mg_mgr *mgr, void *user_data)
   {
   auto lock = MongooseLock();
   ::mg_mgr_init(mgr, user_data);
   }
+#endif /* MG_VERSION_NUMBER */
 
 void MongooseClient::mg_mgr_free(struct mg_mgr *mgr)
   {
@@ -49,5 +57,11 @@ void MongooseClient::mg_mgr_free(struct mg_mgr *mgr)
 time_t MongooseClient::mg_mgr_poll(struct mg_mgr *mgr, int milli)
   {
   auto lock = MongooseLock();
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  // Mongoose 7 mg_mgr_poll() delivers events directly and has no return value:
+  ::mg_mgr_poll(mgr, milli);
+  return time(NULL);
+#else /* MG_VERSION_NUMBER */
   return ::mg_mgr_poll(mgr, milli);
+#endif /* MG_VERSION_NUMBER */
   }

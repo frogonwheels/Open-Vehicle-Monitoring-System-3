@@ -188,7 +188,6 @@ static void OvmsServerV2MongooseCallback(struct mg_connection *nc, int ev, void 
   {
   switch (ev)
     {
-#ifdef CONFIG_OVMS_SC_JAVASCRIPT_DUKTAPE
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
     case MG_EV_ERROR:
       {

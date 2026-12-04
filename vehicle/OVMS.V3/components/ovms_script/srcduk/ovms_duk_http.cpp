@@ -260,7 +260,10 @@ bool DuktapeHTTPRequest::StartRequest()
     return false;
     }
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-  // struct mg_tls_opts opts = {};
+  // Note: the Mongoose TLS options are only needed for HTTPS requests,
+  // they are filled in after the connection has been created below.
+  struct mg_tls_opts opts;
+  memset(&opts, 0, sizeof(opts));
 #else /* MG_VERSION_NUMBER */
 
   struct mg_connect_opts opts = {};
@@ -288,7 +291,7 @@ bool DuktapeHTTPRequest::StartRequest()
     }
 
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-  mg_http_connect(mgr, m_url.c_str(), MongooseCallbackEntry, this);
+  m_mgconn = mg_http_connect(mgr, m_url.c_str(), MongooseCallbackEntry, this);
 #else /* MG_VERSION_NUMBER */
   m_mgconn = mg_connect_http_opt(mgr, MongooseCallbackEntry, opts,
     m_url.c_str(), m_headers.c_str(), m_ispost ? m_post.c_str() : NULL);
@@ -311,16 +314,25 @@ bool DuktapeHTTPRequest::StartRequest()
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
   if (mg_url_is_ssl(m_url.c_str()))
     {
-    struct mg_str host = mg_url_host(m_url.c_str());
-    opts.ca = MyOvmsTLS.GetTrustedList();
-    opts.srvname = host;
+    // Mongoose 7 takes the trusted CA list as an in-memory PEM string:
+    char* ca = MyOvmsTLS.GetTrustedList();
+    if (ca)
+      opts.ca = mg_str(ca);
+    opts.name = mg_url_host(m_url.c_str());
     mg_tls_init(m_mgconn, &opts);
     }
 #endif /* MG_VERSION_NUMBER */
     #endif
 
   // connection created:
-#if MG_VERSION_NUMBER < MG_VERSION_VAL(7, 0, 0)
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  // Note: MG_EV_OPEN is delivered synchronously inside mg_http_connect(),
+  // i.e. before m_mgconn has been assigned, so the callback cannot be used to
+  // store the connect deadline. Store it here; MG_EV_POLL checks it while
+  // the connection is still being established.
+  if (m_timeout > 0)
+    *(uint64_t *) m_mgconn->data = mg_millis() + (uint64_t) m_timeout;
+#else /* MG_VERSION_NUMBER */
   if (m_timeout > 0)
     mg_set_timer(m_mgconn, mg_time() + (double)m_timeout / 1000);
 #endif /* MG_VERSION_NUMBER */
@@ -397,11 +409,20 @@ void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void
   // filter events to be processed before DuktapeObject lock acquisition:
   switch (ev)
     {
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    case MG_EV_CONNECT:
+    case MG_EV_ERROR:
+    case MG_EV_HTTP_MSG:
+    case MG_EV_POLL:
+    case MG_EV_CLOSE:
+      break;
+#else /* MG_VERSION_NUMBER */
     case MG_EV_CONNECT:
     case MG_EV_HTTP_REPLY:
     case MG_EV_TIMER:
     case MG_EV_CLOSE:
       break;
+#endif /* MG_VERSION_NUMBER */
     default:
       return;
     }
@@ -425,7 +446,7 @@ void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void
               "Content-Length: %u\r\n"
               "%s\r\n%s",
               m_ispost ? "POST" :  "GET", mg_url_uri(m_url.c_str()),
-              (int) host.len, host.ptr,
+              (int) host.len, host.buf,
               strlen(m_post.c_str()),
               m_headers.c_str(),
               m_ispost ? m_post.c_str() : NULL
@@ -436,10 +457,10 @@ void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void
     case MG_EV_ERROR:
       {
       char* errdesc = (char *)ev_data;
-      ESP_LOGD(TAG, "DuktapeHTTPRequest: MG_EV_CONNECT err=%s", errdesc);
+      ESP_LOGD(TAG, "DuktapeHTTPRequest: MG_EV_ERROR err=%s", errdesc);
       m_error = errdesc;
-      RequestCallback("fail");
-      nc->is_closing = 1;
+      // "fail" callback issued by terminal MG_EV_CLOSE event
+      // (mg_error() has already set is_closing)
       }
       break;
 #else /* MG_VERSION_NUMBER */
@@ -473,7 +494,7 @@ void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
       struct mg_http_message *hm = (struct mg_http_message*) ev_data;
       m_response_status = mg_http_status(hm);
-      m_response_statusmsg.assign(hm->proto.ptr, hm->proto.len);
+      m_response_statusmsg.assign(hm->proto.buf, hm->proto.len);
       ESP_LOGD(TAG, "DuktapeHTTPRequest: MG_EV_HTTP_MSG status=%d bodylen=%d", m_response_status, hm->body.len);
 #else /* MG_VERSION_NUMBER */
       http_message *hm = (http_message*) ev_data;
@@ -482,7 +503,7 @@ void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void
       ESP_LOGD(TAG, "DuktapeHTTPRequest: MG_EV_HTTP_REPLY status=%d bodylen=%d", m_response_status, hm->body.len);
 #endif /* MG_VERSION_NUMBER */
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-      m_response_body.assign(hm->body.ptr, hm->body.len);
+      m_response_body.assign(hm->body.buf, hm->body.len);
 #else /* MG_VERSION_NUMBER */
       m_response_body.assign(hm->body.p, hm->body.len);
 #endif /* MG_VERSION_NUMBER */
@@ -492,8 +513,8 @@ void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void
       for (i = 0; i < max && hm->headers[i].name.len > 0; i++)
         {
         struct mg_str *k = &hm->headers[i].name, *v = &hm->headers[i].value;
-        key.assign(k->ptr, k->len);
-        val.assign(v->ptr, v->len);
+        key.assign(k->buf, k->len);
+        val.assign(v->buf, v->len);
         m_response_headers.push_back(std::make_pair(key, val));
         if (strcasecmp(key.c_str(), "Location") == 0) location = val;
         }
@@ -524,7 +545,11 @@ void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void
           {
           ESP_LOGD(TAG, "DuktapeHTTPRequest: redirect code=%d to '%s'", m_response_status, location.c_str());
           // disable (detach) further callback processing for the old connection:
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+          nc->fn_data = NULL;
+#else /* MG_VERSION_NUMBER */
           nc->user_data = NULL;
+#endif /* MG_VERSION_NUMBER */
           // start new request:
           m_url = location;
           m_response_status = 0;
@@ -556,43 +581,20 @@ void DuktapeHTTPRequest::MongooseCallback(struct mg_connection *nc, int ev, void
       break;
 
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-    case MG_EV_OPEN:
-      {
-      ESP_LOGD(TAG, "DuktapeHTTPRequest: MG_EV_OPEN");
-      // Connection created. Store connect expiration time in c->data
-      if (m_timeout > 0)
-        {
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 9, 0)
-        *(uint64_t *) nc->data = mg_millis() + m_timeout;
-#else /* MG_VERSION_NUMBER */
-        *(uint64_t *) nc->label = mg_millis() + m_timeout;
-#endif /* MG_VERSION_NUMBER */
-        }
-      else
-        {
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 9, 0)
-        memset(&nc->data, 0, MG_DATA_SIZE);
-#else /* MG_VERSION_NUMBER */
-        memset(&nc->label, 0, 50);
-#endif /* MG_VERSION_NUMBER */
-        }
-      }
-      break;
+    // Note: no MG_EV_OPEN case here -- the event is delivered synchronously
+    // inside mg_http_connect(), before m_mgconn has been assigned, so the
+    // connect deadline is stored by StartRequest() instead (see there).
 
     case MG_EV_POLL:
       {
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 9, 0)
+      // check connect deadline stored by StartRequest():
       if (((nc->data)[0] != 0) && (mg_millis() > *(uint64_t *) nc->data) &&
-#else /* MG_VERSION_NUMBER */
-      if (((nc->label)[0] != 0) && (mg_millis() > *(uint64_t *) nc->label) &&
-#endif /* MG_VERSION_NUMBER */
           (nc->is_connecting || nc->is_resolving))
         {
-        ESP_LOGD(TAG, "DuktapeHTTPRequest: MG_EV_POLL");
+        ESP_LOGD(TAG, "DuktapeHTTPRequest: connect timeout");
         m_error = "timeout";
-        RequestCallback("fail");
+        // "fail" callback issued by terminal MG_EV_CLOSE event
         nc->is_closing = 1;
-        // mg_error(c, "Connect timeout");
         }
       break;
       }

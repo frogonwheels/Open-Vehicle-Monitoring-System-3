@@ -1301,7 +1301,7 @@ void OvmsNetManager::MongooseTask()
     }
 
   uint32_t minstackfree = uxTaskGetStackHighWaterMark(NULL);
-  ESP_LOGD(TAG, "MongooseTask done, min stack free=%u", minstackfree);
+  ESP_LOGD(TAG, "MongooseTask done, min stack free=%" PRIu32, minstackfree);
   m_mongoose_task = NULL;
   vTaskDelete(NULL);
   }
@@ -1547,14 +1547,19 @@ int OvmsNetManager::CleanupConnections()
 #endif // #ifdef CONFIG_OVMS_COMP_WIFI
 
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  std::vector<struct netif> netiflist;
   int netifdefault;
   if (GetNetifList(netiflist, netifdefault) != ESP_OK)
     {
     ESP_LOGW(TAG, "CleanupConnections: can't get LwIP netif list");
     return 0;
     }
-#else /* MG_VERSION_NUMBER */
+#endif /* MG_VERSION_NUMBER */
+
   // walk through Mongoose connections:
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  for (c = m_mongoose_mgr.conns; c != NULL; c = c->next)
+#else /* MG_VERSION_NUMBER */
   for (c = mg_next(&m_mongoose_mgr, NULL); c; c = mg_next(&m_mongoose_mgr, c))
 #endif /* MG_VERSION_NUMBER */
     {
@@ -1583,8 +1588,9 @@ int OvmsNetManager::CleanupConnections()
       continue;
 
     // find interface:
+    // (iterate by reference: ni must stay valid after the loop)
     struct netif *ni = NULL;
-    for (auto candidate : netiflist)
+    for (auto& candidate : netiflist)
       {
       if (sa.sin.sin_addr.s_addr == ip4_addr_get_u32(netif_ip4_addr(&candidate)))
         {

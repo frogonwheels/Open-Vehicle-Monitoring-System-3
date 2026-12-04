@@ -35,6 +35,8 @@
 #include "ovms_console.h"
 #include "task_base.h"
 #include "mongoose_client.h"
+// Level (SCP directory walking) needs DIR:
+#include <dirent.h>
 
 #define BUFFER_SIZE 512
 

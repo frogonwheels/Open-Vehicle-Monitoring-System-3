@@ -123,7 +123,11 @@ void OvmsSSH::EventHandler(struct mg_connection *nc, int ev, void *p)
       // Reap consoles whose follow task has exited (deferred by MG_EV_CLOSE).
       ReapConsoles();
       //ESP_EARLY_LOGV(tag, "Event MG_EV_ACCEPT conn %p, data %p", nc, p);
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+      ConsoleSSH* child = (ConsoleSSH*)nc->fn_data;
+#else /* MG_VERSION_NUMBER */
       ConsoleSSH* child = (ConsoleSSH*)nc->user_data;
+#endif /* MG_VERSION_NUMBER */
       if (child)
         {
         child->Send();
@@ -185,10 +189,18 @@ void OvmsSSH::EventHandler(struct mg_connection *nc, int ev, void *p)
     case MG_EV_CLOSE:
       {
       ESP_EARLY_LOGV(tag, "Event MG_EV_CLOSE conn %p, data %p", nc, p);
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+      ConsoleSSH* child = (ConsoleSSH*)nc->fn_data;
+#else /* MG_VERSION_NUMBER */
       ConsoleSSH* child = (ConsoleSSH*)nc->user_data;
+#endif /* MG_VERSION_NUMBER */
       if (child && !CloseConsole(child))
         delete child;   // no follow task: synchronous termination + free
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+      nc->fn_data = NULL;
+#else /* MG_VERSION_NUMBER */
       nc->user_data = NULL;
+#endif /* MG_VERSION_NUMBER */
       }
       break;
 
@@ -277,10 +289,16 @@ void OvmsSSH::NetManInit(std::string event, void* data)
     return;
     }
 
+#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  mg_connection* nc = mg_listen(mgr, ":22", MongooseHandler, NULL);
+  if (nc)
+    nc->fn_data = NULL;
+#else /* MG_VERSION_NUMBER */
   mg_connection* nc = mg_bind(mgr, ":22", MongooseHandler);
   if (nc)
     nc->user_data = NULL;
-  else
+#endif /* MG_VERSION_NUMBER */
+  if (!nc)
     ESP_LOGE(tag, "Launching SSH Server failed");
   }
 
@@ -1162,7 +1180,9 @@ int SendCallback(WOLFSSH* ssh, void* data, word32 size, void* ctx)
   if (console->IsClosing())            // connection closing: don't touch the (freed) nc
     return WS_CBIO_ERR_WANT_WRITE;
   mg_connection* nc = console->GetConnection();
+#if MG_VERSION_NUMBER < MG_VERSION_VAL(7, 0, 0)
   nc->flags |= MG_F_SEND_IMMEDIATELY;
+#endif /* MG_VERSION_NUMBER */
   size_t ret = mg_send(nc, (char*)data, size);
   if (ret == 0)
     {

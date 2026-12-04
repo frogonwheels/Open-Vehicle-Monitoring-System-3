@@ -42,11 +42,9 @@
 #define MG_ENABLE_HTTP 1
 #define MG_ENABLE_THREADSAFE_CONN_MBUFS 0 // superseded by MongooseClient API level lock
 
-// Stream multipart request bodies as MG_EV_HTTP_PART_* events instead of
-// buffering the whole request in RAM. Defined here (not in component CFLAGS) so
-// it is seen identically by the mongoose library and by consumers that handle
-// the events (web firmware upload). Used by HttpFirmwareUpload (web_cfg_firmware).
-#define MG_ENABLE_HTTP_STREAMING_MULTIPART 1
+// Note: Mongoose 7 buffers complete HTTP requests and no longer provides the
+// streaming multipart API (MG_EV_HTTP_PART_*). The firmware upload handler
+// processes the multipart body from the single MG_EV_HTTP_MSG event instead.
 
 // Max HTTP request header size (default 1024 resets requests with large cookies)
 #define MG_MAX_HTTP_REQUEST_SIZE 8192
@@ -67,6 +65,7 @@
 
 #ifdef CONFIG_MG_ENABLE_DIRECTORY_LISTING
 #define MG_ENABLE_DIRECTORY_LISTING 1
+#define MG_ENABLE_DIRLIST 1
 #endif
 
 #ifdef CONFIG_MG_ENABLE_SSL

@@ -148,9 +148,9 @@ class OvmsServerV3 : public OvmsServer, MongooseClient
     void TransmitImmediateMetrics();
     void TransmitEvents();
     void ClearEventQueue();
-    void TransmitNotificationInfo(OvmsNotifyEntry* entry);
-    void TransmitNotificationError(OvmsNotifyEntry* entry);
-    void TransmitNotificationAlert(OvmsNotifyEntry* entry);
+    int TransmitNotificationInfo(OvmsNotifyEntry* entry);
+    int TransmitNotificationError(OvmsNotifyEntry* entry);
+    int TransmitNotificationAlert(OvmsNotifyEntry* entry);
     uint16_t TransmitNotificationData(OvmsNotifyEntry* entry);
     void TransmitPendingNotificationsInfo();
     void TransmitPendingNotificationsError();
