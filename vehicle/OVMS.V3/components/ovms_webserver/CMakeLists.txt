@@ -34,9 +34,13 @@ endfunction()
 
 function(compress_to_from destination source)
   message(STATUS "ovms_webserver: Compressing ${source} to: ${destination}" )
+  # --no-name: no filename/timestamp in the gzip header, so the output is a
+  # deterministic function of the source. Otherwise every Linux build
+  # regenerates the committed .gz assets with differing bytes (the committed
+  # files are needed by platforms that have no gzip, e.g. the Windows build).
   execute_process(
     COMMAND cat ${source}
-    COMMAND gzip -9 --to-stdout
+    COMMAND gzip -9 --no-name --to-stdout
     OUTPUT_FILE ${destination}
   )
 endfunction()

@@ -34,7 +34,6 @@
 
 #include "ovms_mutex.h"
 
-#define MG_LOCALS 1
 #include "mongoose.h"
 #include "mg_version.h"
 

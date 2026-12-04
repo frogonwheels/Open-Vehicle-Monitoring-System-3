@@ -62,10 +62,10 @@ OvmsWebServer::OvmsWebServer()
   m_shutdown_countdown = 0;
   memset(m_sessions, 0, sizeof(m_sessions));
 
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
   m_file_enable = true;
   memset(&m_file_opts, 0, sizeof(m_file_opts));
-#endif //MG_ENABLE_FILESYSTEM
+#endif //MG_ENABLE_POSIX_FS
 
   m_client_cnt = 0;
   m_client_mutex = xSemaphoreCreateMutex();
@@ -283,7 +283,7 @@ void OvmsWebServer::ConfigChanged(std::string event, void* data)
     m_client_txqueuesize =
       MyConfig.GetParamValueInt("http.server", "ws.txqueuesize", 50);
 
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
     if (m_file_opts.document_root)
       free((void*)m_file_opts.document_root);
     if (m_file_opts.auth_domain)
@@ -304,14 +304,14 @@ void OvmsWebServer::ConfigChanged(std::string event, void* data)
       strdup(MyConfig.GetParamValue("http.server", "auth.file", ".htpasswd").c_str());
     m_file_opts.global_auth_file =
       MyConfig.GetParamValueBool("http.server", "auth.global", true) ? OVMS_GLOBAL_AUTH_FILE : NULL;
-#endif //MG_ENABLE_FILESYSTEM
+#endif //MG_ENABLE_POSIX_FS
   }
 
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
   if (!param || param->GetName() == "password") {
     UpdateGlobalAuthFile();
   }
-#endif //MG_ENABLE_FILESYSTEM
+#endif //MG_ENABLE_POSIX_FS
 
   if (!param || param->GetName() == "http.plugin") {
     DeregisterPlugins();
@@ -326,7 +326,7 @@ void OvmsWebServer::ConfigChanged(std::string event, void* data)
  */
 void OvmsWebServer::UpdateGlobalAuthFile()
 {
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
   if (!m_file_opts.global_auth_file || !m_file_opts.auth_domain)
     return;
 
@@ -353,7 +353,7 @@ void OvmsWebServer::UpdateGlobalAuthFile()
     if (fclose(fp) != 0)
       ESP_LOGE(TAG, "UpdateGlobalAuthFile: can't write to '%s': %s", m_file_opts.global_auth_file, strerror(errno));
   }
-#endif //MG_ENABLE_FILESYSTEM
+#endif //MG_ENABLE_POSIX_FS
 }
 
 const std::string OvmsWebServer::MakeDigestAuth(const char* realm, const char* username, const char* password)
@@ -679,7 +679,7 @@ void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p)
           // serve by page handler:
           page->Serve(c);
         }
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
         else if (MyWebServer.m_file_enable) {
           // serve from file space:
           if (MyConfig.ProtectedPath(c.uri)) {
@@ -702,10 +702,12 @@ void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p)
             struct mg_http_serve_opts opts;
             memset(&opts, 0, sizeof(opts));
             opts.root_dir = MyWebServer.m_file_opts.document_root;
+            // Mongoose 7.17+ handles directory listing natively at runtime:
+            opts.enable_dir_listing = MyWebServer.m_file_opts.enable_dirlist;
             mg_http_serve_dir(nc, c.hm, &opts);
           }
         }
-#endif //MG_ENABLE_FILESYSTEM
+#endif //MG_ENABLE_POSIX_FS
         else {
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
           mg_http_reply(c.nc, 404, "", "");
@@ -789,7 +791,7 @@ void PageEntry::Serve(PageContext_t& c)
   // Mongoose event handler context, MongooseLock not needed
   // check auth:
   if
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
   (auth == PageAuth_Cookie && !MyConfig.GetParamValue("password", "module").empty())
 #else
   (auth != PageAuth_None && !MyConfig.GetParamValue("password", "module").empty())
@@ -815,7 +817,7 @@ void PageEntry::Serve(PageContext_t& c)
       }
     }
   }
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
   else if (auth == PageAuth_File)
   {
@@ -825,7 +827,7 @@ void PageEntry::Serve(PageContext_t& c)
       return;
   }
 #endif
-#endif //MG_ENABLE_FILESYSTEM
+#endif //MG_ENABLE_POSIX_FS
 
   // call page handler:
   handler(*this, c);
@@ -1026,7 +1028,7 @@ bool OvmsWebServer::CheckLogin(std::string username, std::string password)
   return (adminpass.empty() || (username == "admin" && password == adminpass));
 }
 
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
 /**
  * CheckFileAuth: protect static file serving by the module password.
  *
@@ -1065,7 +1067,7 @@ bool OvmsWebServer::CheckFileAuth(mg_connection *nc, mg_http_message *hm)
   mg_http_reply(nc, 401, hdr.c_str(), "Unauthorized\n");
   return false;
 }
-#endif //MG_ENABLE_FILESYSTEM
+#endif //MG_ENABLE_POSIX_FS
 
 
 /**

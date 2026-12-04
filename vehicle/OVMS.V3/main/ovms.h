@@ -85,6 +85,9 @@
   #endif // CONFIG_ESP_TASK_WDT_INIT
 #endif // < 5
 
+// Note: the Mongoose architecture flags (MG_ARCH, MG_ENABLE_LWIP, ...) are
+// defined globally by the mongoose component's CMakeLists.txt.
+
 extern uint32_t monotonictime;
 
 class ExternalRamAllocated

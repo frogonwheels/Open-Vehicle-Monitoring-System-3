@@ -1228,6 +1228,16 @@ void OvmsNetManager::MongooseTask()
   ESP_LOGD(TAG, "MongooseTask starting");
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
   mg_mgr_init(&m_mongoose_mgr);
+
+  // Point Mongoose's own async resolver at the DNS server of the current
+  // network (upstream defaults to udp://8.8.8.8:53 otherwise):
+  const ip_addr_t *dns = dns_getserver(0);
+  if (dns != NULL && !ip_addr_isany(dns))
+    {
+    snprintf(m_mongoose_dns_url, sizeof(m_mongoose_dns_url), "udp://%s:53", ipaddr_ntoa(dns));
+    m_mongoose_mgr.dns4.url = m_mongoose_dns_url;
+    ESP_LOGI(TAG, "Mongoose resolver: using DNS %s", m_mongoose_dns_url);
+    }
 #else /* MG_VERSION_NUMBER */
   mg_mgr_init(&m_mongoose_mgr, NULL);
 #endif /* MG_VERSION_NUMBER */

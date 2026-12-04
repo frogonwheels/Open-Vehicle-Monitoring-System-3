@@ -186,6 +186,7 @@ class OvmsNetManager
     TaskHandle_t m_mongoose_task;
     struct mg_mgr m_mongoose_mgr;
     bool m_mongoose_running;                // true = Mongoose task is fully operational
+    char m_mongoose_dns_url[32];            // resolver URL built from the lwIP DNS server
     bool m_mongoose_starting;               // true = Mongoose task startup requested
     bool m_mongoose_stopping;               // true = Mongoose task shutdown requested
     bool m_restart_network;                 // true = Mongoose task shall restart network

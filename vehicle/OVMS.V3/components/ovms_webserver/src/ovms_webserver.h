@@ -648,7 +648,7 @@ class OvmsWebServer : public ExternalRamAllocated, MongooseClient
     bool AuthorizeMultipart(http_message *hm);
 #endif
 #endif
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
     bool CheckFileAuth(mg_connection *nc, mg_http_message *hm);
 #endif
 
@@ -721,7 +721,7 @@ class OvmsWebServer : public ExternalRamAllocated, MongooseClient
     bool                      m_running;
     bool                      m_configured;
 
-#if MG_ENABLE_FILESYSTEM
+#if MG_ENABLE_POSIX_FS
     bool                      m_file_enable;
     // Mongoose 7 dropped the built-in digest auth / directory listing
     // configuration of mg_serve_http_opts. Keep the OVMS configuration here
@@ -733,7 +733,7 @@ class OvmsWebServer : public ExternalRamAllocated, MongooseClient
       char*                   per_directory_auth_file = NULL;
       const char*             global_auth_file = NULL;
     } m_file_opts;
-#endif //MG_ENABLE_FILESYSTEM
+#endif //MG_ENABLE_POSIX_FS
 
     PageMap_t                 m_pagemap;
     PagePluginMap             m_plugin_pages;
