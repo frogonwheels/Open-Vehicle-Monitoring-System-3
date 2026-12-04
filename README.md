@@ -19,8 +19,15 @@
 >   kept for ESP-IDF < 5.
 > * Task stack usage reporting is reimplemented for ESP-IDF 5 (the OVMS fork's
 >   `pxStackBase` encoding is not available in upstream ESP-IDF).
-> * `wolfSSL` is updated to `v5.6.2-stable` and `wolfSSH` to `v1.4.10-stable`
+> * `wolfSSL` is updated to `v5.9.4-stable` and `wolfSSH` to `v1.6.0-stable`
 >   (submodules under `vehicle/OVMS.V3/components/`), used by the SSH console.
+> * `zlib` is updated to upstream `v1.4` (madler/zlib) and `libzip` to upstream
+>   `v1.12.1` (nih-at/libzip). The former OVMS forks are dropped; OVMS-specific
+>   bits live in `vehicle/OVMS.V3/components/zip/`. zlib's ESP32 PSRAM allocator
+>   is `src/zalloc_esp.c` (compiled with `-DMY_ZCALLOC`); libzip's dropped
+>   mbedTLS crypto backend is re-created in `src/zip_crypto_mbedtls.c`, keeping
+>   the single mbedTLS stack, with a 2-line additive patch applied to upstream
+>   `zip_crypto.h` at configure time (`patches/zip_crypto_mbedtls.patch`).
 >
 > Known limitations:
 > * The OVMS crash handler (`xt_set_error_handler_callback`) and the trigger-task
