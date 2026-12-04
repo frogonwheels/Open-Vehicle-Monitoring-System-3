@@ -38,6 +38,13 @@ static const char *TAG = "uart_events";
 
 #define EX_UART_NUM UART_NUM_0
 
+// The async console shares the UART driver's event queue with OvmsConsole:
+// xQueueReceive() copies a full uart_event_t into the Event local used in
+// OvmsConsole::Poll(). If Event were smaller than uart_event_t the copy would
+// overflow the stack local. Keep the two in sync.
+static_assert(sizeof(OvmsConsole::Event) >= sizeof(uart_event_t),
+  "OvmsConsole::Event must be at least as large as uart_event_t");
+
 ConsoleAsync* ConsoleAsync::m_instance = NULL;
 
 ConsoleAsync* ConsoleAsync::Instance()

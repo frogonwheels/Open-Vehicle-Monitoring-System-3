@@ -79,6 +79,15 @@ class OvmsConsole : public OvmsShell
 #else /* MG_VERSION_NUMBER */
         struct mbuf* mbuf;  // Buffer pointer for RECV with Mongoose
 #endif /* MG_VERSION_NUMBER */
+        // Pad the union to at least sizeof(uart_event_t) on ESP32:
+        // uart_event_t is {type, size_t size, bool timeout_flag} = 12 bytes,
+        // while every member above is a 4-byte pointer/scalar. The async
+        // console shares this Event type with the UART driver's event queue,
+        // whose item size is sizeof(uart_event_t). Without this padding
+        // xQueueReceive() copies 12 bytes into the 8-byte Event local in
+        // OvmsConsole::Poll(), overwriting the adjacent 'queue' parameter
+        // (next xQueueReceive(NULL) then faults at &queue->mux == 0x60).
+        char reserved[8];
         };
       } Event;
 
