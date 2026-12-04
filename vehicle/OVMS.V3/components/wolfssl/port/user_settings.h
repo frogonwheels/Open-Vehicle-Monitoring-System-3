@@ -80,6 +80,12 @@
 #define TFM_TIMING_RESISTANT
 #define WC_NO_ASYNC_THREADING
 #define WC_RSA_BLINDING
+// Keep wolfSSL's big temporary buffers (RSA key generation, Montgomery /
+// blinding state, handshake temporaries) on the heap instead of the stack:
+// with the default (non-SP) big-integer math, RSA 2048-bit key generation
+// alone overflows a 16 KiB task stack, and the SSH session tasks are tight
+// as well.
+#define WOLFSSL_SMALL_STACK
 #define WOLFSSL_BASE64_ENCODE
 #define WOLFSSL_SHA224
 //#define WOLFSSL_SHA3
