@@ -2,7 +2,9 @@ set(srcs)
 set(include_dirs)
 
 if (CONFIG_OVMS_SC_GPL_WOLF)
-  list(APPEND srcs "wolfssh/src/internal.c" "wolfssh/src/io.c" "wolfssh/src/keygen.c" "wolfssh/src/log.c" "wolfssh/src/port.c" "wolfssh/src/ssh.c")
+  # misc.c (inline helpers) and ossh.c (OpenSSH key format decoding) became
+  # mandatory parts of libwolfssh in 1.5; keep keygen.c for the RSA host key.
+  list(APPEND srcs "wolfssh/src/internal.c" "wolfssh/src/io.c" "wolfssh/src/keygen.c" "wolfssh/src/log.c" "wolfssh/src/misc.c" "wolfssh/src/ossh.c" "wolfssh/src/port.c" "wolfssh/src/ssh.c")
   list(APPEND include_dirs "wolfssh")
 endif ()
 

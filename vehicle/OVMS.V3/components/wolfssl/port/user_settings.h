@@ -36,6 +36,10 @@
 //    #define WOLFSSL_ESP32WROOM32_CRYPT
 
 #define BUILDING_WOLFSSL
+// wolfSSH 1.6 refuses to compile unless the wolfSSL build advertises SSH
+// support. This is a marker shared through WOLFSSL_USER_SETTINGS, not a
+// wolfSSL source switch, so it must be visible to both components.
+#define WOLFSSL_WOLFSSH
 #define HAVE_VISIBILITY 1
 #define NO_DEV_RANDOM
 #define NO_MAIN_DRIVER
