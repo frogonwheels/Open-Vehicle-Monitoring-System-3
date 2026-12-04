@@ -47,6 +47,10 @@ static const char *TAG = "config";
 #include "ovms_semaphore.h"
 #include "ovms_vfs.h"
 
+#ifdef CONFIG_OVMS_COMP_OTA
+#include "ovms_ota.h"
+#endif
+
 #ifdef CONFIG_OVMS_SC_ZIP
 #include "zip_archive.h"
 #endif // CONFIG_OVMS_SC_ZIP
@@ -522,6 +526,15 @@ esp_err_t OvmsConfig::mount()
     return ESP_OK;
 
   auto lock = Lock();
+
+#ifdef CONFIG_OVMS_COMP_OTA
+  // Hold the OTA flashing mutex while mounting the store: on an unformatted
+  // store the mount reformats the FAT partition, which can block for seconds.
+  // The events task exempts periods in which this mutex is held (as for OTA
+  // flash jobs), so a first-boot format is not mistaken for a dead timer
+  // service (which would deliberately abort the system).
+  OvmsMutexLock ota_flashing_lock(&MyOTA.m_flashing);
+#endif
 
   memset(&m_store_fat,0,sizeof(m_store_fat));
   m_store_fat.format_if_mount_failed = true;
