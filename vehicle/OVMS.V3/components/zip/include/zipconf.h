@@ -3,14 +3,16 @@
 
 /*
    zipconf.h -- platform specific include file
+
+   Hand-tuned for ESP-IDF (Xtensa ESP32, newlib) against libzip 1.12.1.
  */
 
-#define LIBZIP_VERSION "1.5.1a"
+#define LIBZIP_VERSION "1.12.1"
 #define LIBZIP_VERSION_MAJOR 1
-#define LIBZIP_VERSION_MINOR 5
-#define LIBZIP_VERSION_MICRO 1a
+#define LIBZIP_VERSION_MINOR 12
+#define LIBZIP_VERSION_MICRO 1
 
-/* #undef ZIP_STATIC */
+#define ZIP_STATIC
 
 #include <stdint.h>
 #include <sys/stat.h>
@@ -19,8 +21,8 @@ typedef int8_t zip_int8_t;
 typedef uint8_t zip_uint8_t;
 typedef int16_t zip_int16_t;
 typedef uint16_t zip_uint16_t;
-typedef int32_t zip_int32_t;
-typedef uint32_t zip_uint32_t;
+typedef int zip_int32_t;
+typedef unsigned int zip_uint32_t;
 typedef int64_t zip_int64_t;
 typedef uint64_t zip_uint64_t;
 

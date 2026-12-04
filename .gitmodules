@@ -6,7 +6,7 @@
 	url = https://github.com/madler/zlib.git
 [submodule "vehicle/OVMS.V3/components/zip/libzip"]
 	path = vehicle/OVMS.V3/components/zip/libzip
-	url = https://github.com/openvehicles/libzip.git
+	url = https://github.com/nih-at/libzip.git
 [submodule "vehicle/OVMS.V3/components/wolfssh/wolfssh"]
 	path = vehicle/OVMS.V3/components/wolfssh/wolfssh
 	url = https://github.com/wolfSSL/wolfssh.git
