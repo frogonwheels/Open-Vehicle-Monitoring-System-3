@@ -1135,6 +1135,7 @@ bool OvmsOTA::AutoFlashSD()
       ESP_LOGE(TAG, "Consider upgrading your partitioning scheme to v3-35.");
       MyOTA.SendPartitionTypeAlert(true);
       }
+    fclose(f);
     return false;
     }
 
