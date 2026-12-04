@@ -9,5 +9,5 @@ endif ()
 # requirements can't depend on config
 idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS ${include_dirs}
-                       PRIV_REQUIRES "pcp"
+                       REQUIRES "pcp" "esp_adc"
                        WHOLE_ARCHIVE)

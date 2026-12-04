@@ -34,6 +34,11 @@
 #include "esp_err.h"
 #include <driver/adc.h>
 #include "pcp.h"
+#include "esp_idf_version.h"
+
+#if ESP_IDF_VERSION_MAJOR >= 5
+#include "esp_adc/adc_oneshot.h"
+#endif
 
 class esp32adc : public pcp, public InternalRamAllocated
   {
@@ -48,6 +53,9 @@ class esp32adc : public pcp, public InternalRamAllocated
     adc_bits_width_t m_width;
     adc1_channel_t m_channel;
     adc_atten_t m_attn;
+#if ESP_IDF_VERSION_MAJOR >= 5
+    adc_oneshot_unit_handle_t m_adc_handle = NULL;
+#endif
   };
 
 #endif //#ifndef __ESP32ADC_H__

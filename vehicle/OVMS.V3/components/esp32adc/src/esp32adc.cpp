@@ -37,15 +37,52 @@ esp32adc::esp32adc(const char* name, adc1_channel_t channel, adc_bits_width_t wi
   m_width = width;
   m_attn = attn;
 
+#if ESP_IDF_VERSION_MAJOR >= 5
+  // ESP-IDF v5: use the adc_oneshot driver (the legacy adc1_config_* /
+  // adc1_get_raw API is deprecated). The ESP32 SAR ADC is 12 bit, the
+  // legacy width setting has no direct oneshot equivalent.
+  adc_oneshot_unit_init_cfg_t init_cfg = {};
+  init_cfg.unit_id = ADC_UNIT_1;
+  init_cfg.ulp_mode = ADC_ULP_MODE_DISABLE;
+  esp_err_t err = adc_oneshot_new_unit(&init_cfg, &m_adc_handle);
+  if (err != ESP_OK)
+    {
+    m_adc_handle = NULL;
+    return;
+    }
+
+  adc_oneshot_chan_cfg_t chan_cfg = {};
+  chan_cfg.atten = m_attn;
+  chan_cfg.bitwidth = ADC_BITWIDTH_12;
+  err = adc_oneshot_config_channel(m_adc_handle, (adc_channel_t) m_channel, &chan_cfg);
+  if (err != ESP_OK)
+    {
+    adc_oneshot_del_unit(m_adc_handle);
+    m_adc_handle = NULL;
+    }
+#else /* ESP_IDF_VERSION_MAJOR */
   adc1_config_width(width);
   adc1_config_channel_atten(channel,attn);
+#endif /* ESP_IDF_VERSION_MAJOR */
   }
 
 esp32adc::~esp32adc()
   {
+#if ESP_IDF_VERSION_MAJOR >= 5
+  if (m_adc_handle)
+    adc_oneshot_del_unit(m_adc_handle);
+#endif /* ESP_IDF_VERSION_MAJOR */
   }
 
 int esp32adc::read()
   {
+#if ESP_IDF_VERSION_MAJOR >= 5
+  if (!m_adc_handle)
+    return -1;
+  int raw = 0;
+  esp_err_t err = adc_oneshot_read(m_adc_handle, (adc_channel_t) m_channel, &raw);
+  return (err == ESP_OK) ? raw : -1;
+#else /* ESP_IDF_VERSION_MAJOR */
   return adc1_get_raw(m_channel);
+#endif /* ESP_IDF_VERSION_MAJOR */
   }
