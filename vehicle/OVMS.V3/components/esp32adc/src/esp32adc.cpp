@@ -76,7 +76,15 @@ esp32adc::~esp32adc()
 
 int esp32adc::read()
   {
-#if ESP_IDF_VERSION_MAJOR >= 5
+#if defined(CONFIG_OVMS_QEMU_OPENETH) && ESP_IDF_VERSION_MAJOR >= 5
+  // The QEMU ESP32 model does not emulate the SAR ADC conversion-done flag,
+  // so adc_oneshot_read() spins forever waiting for it. Housekeeping calls
+  // this from a high-priority timer task on every 1s tick, which would wedge
+  // the whole guest. Return the raw value equivalent to a nominal 12.8V
+  // (housekeeping scales by system.adc/factor12v, default 195.7); real
+  // hardware is untouched because this is only compiled for the QEMU build.
+  return (int)(12.8f * 195.7f);
+#elif ESP_IDF_VERSION_MAJOR >= 5
   if (!m_adc_handle)
     return -1;
   int raw = 0;

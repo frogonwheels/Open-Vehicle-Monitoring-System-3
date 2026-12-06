@@ -60,6 +60,9 @@
 #include <wolfssh/internal.h>
 #include "console_ssh.h"
 #include "mg_version.h"
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+#include "qemu_ssh_host_key.h"
+#endif
 
 static void wolfssh_logger(enum wolfSSH_LogLevel level, const char* const msg);
 static void wolfssl_logger(int level, const char* const msg);
@@ -259,6 +262,16 @@ void OvmsSSH::NetManInit(std::string event, void* data)
   wolfSSH_CTX_SetBanner(m_ctx, NULL);
   wolfSSH_SetUserAuth(m_ctx, Authenticate);
   std::string skey = MyConfig.GetParamValueBinary("ssh.server", "key", std::string());
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+  if (skey.empty())
+    {
+    // RSA-2048 key generation is CPU-bound and takes minutes under QEMU TCG,
+    // which does not model the ESP32 MPI accelerator, so emulator images fall
+    // back to a fixed test key. Real hardware generates its own key as before.
+    skey.assign((const char*) qemu_ssh_host_key_der, qemu_ssh_host_key_der_len);
+    ESP_LOGW(tag, "QEMU: using built-in SSH host key (RSA key generation too slow under emulation)");
+    }
+#endif
   if (skey.empty())
     {
     if (ovms_partition_table_get_type() == OVMS_FlashPartition_34)

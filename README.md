@@ -55,6 +55,19 @@ Boot testing under QEMU:
   in QEMU builds: enabling it would panic (`LoadStorePIFAddrError`) and reboot
   the module while probing the PHY. Use the openeth interface instead. The
   MCP2515 CAN buses report absent, as expected without the hardware attached.
+* The emulated ESP32 never completes SAR ADC conversions. Under
+  `CONFIG_OVMS_QEMU_OPENETH` the 12 V monitor reports a nominal 12.8 V instead
+  of calling `adc_oneshot_read()`, which would busy-wait forever in the
+  housekeeping timer and starve both cores. The same option also skips the SW2
+  factory-reset watch (GPIO0 floats low in QEMU) and uses a fixed, well-known
+  RSA test host key: RSA-2048 key generation is CPU-bound and takes minutes
+  under TCG, which does not model the ESP32 MPI accelerator. None of these
+  workarounds are compiled into firmware for real hardware.
+* The console is interactive over the serial port and, with host forwarding,
+  over telnet and SSH, e.g.:
+  `-nic user,model=open_eth,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:2223-:23`
+  then `ssh -p 2222 ovms@127.0.0.1` (any password while none is configured) or
+  `telnet 127.0.0.1 2223`. Use `?` to list the root commands.
 
 ---
 

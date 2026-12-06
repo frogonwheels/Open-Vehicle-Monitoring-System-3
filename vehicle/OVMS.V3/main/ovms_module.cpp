@@ -1662,6 +1662,14 @@ static void module_eventhandler(std::string event, void* data)
     }
   else if (event == "ticker.1")
     {
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+    // QEMU does not model the SW2 button: GPIO0 floats low, which would look
+    // like a held button and factory-reset (and reboot) the emulated module
+    // after 10 seconds, wiping the config store. There is no button to watch
+    // on the emulator, so skip the factory-reset check entirely. Real
+    // hardware is untouched because this is only compiled for the QEMU build.
+    return;
+#else
     static int module_sw2_pushcnt = 0;
     // SW2 is connected to SD_DATA0 so can be 0 due to SD card activity.
     // Is there a clean way to detect if SD transmissions are currently running?
@@ -1680,6 +1688,7 @@ static void module_eventhandler(std::string event, void* data)
       ESP_LOGW(TAG, "SW2 held for 10 seconds => performing factory reset");
       module_perform_factoryreset(NULL);
       }
+#endif
     }
 #endif
   }
