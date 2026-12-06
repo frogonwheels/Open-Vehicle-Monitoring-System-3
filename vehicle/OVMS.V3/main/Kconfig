@@ -158,6 +158,26 @@ config OVMS_HW_CELLULAR_MODEM_STACK_SIZE
 endmenu # Hardware Support
 
 
+menu "Emulation Support"
+    depends on OVMS
+
+config OVMS_QEMU_OPENETH
+    bool "Enable QEMU OpenCores Ethernet (openeth) interface"
+    default n
+    select ETH_USE_OPENETH
+    help
+        Enables the OpenCores Ethernet MAC (openeth) network interface
+        supported by the Espressif QEMU fork. Useful for running the
+        module under QEMU: the emulated ESP32 has no WiFi MAC, so this
+        interface provides the only usable network connection there
+        (e.g. to exercise the server v3 / MQTT connection, the web
+        server and the network manager without hardware). Run QEMU
+        with "-nic user,model=open_eth". This has no function on real
+        hardware.
+
+endmenu # Emulation Support
+
+
 menu "System Options"
     depends on OVMS
 

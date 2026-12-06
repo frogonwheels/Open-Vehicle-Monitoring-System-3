@@ -178,8 +178,9 @@ class OvmsNetManager
     uint8_t m_v2v3_modem_fail_count;        // consecutive V2/V3 online check timeouts on Modem PPP
 
 #ifdef CONFIG_OVMS_SC_GPL_MONGOOSE
-  protected:
+  public:
     void StartMongooseTask();
+  protected:
     void StopMongooseTask();
 
   protected:

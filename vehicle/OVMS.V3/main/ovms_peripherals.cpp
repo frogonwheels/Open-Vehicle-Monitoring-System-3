@@ -47,6 +47,10 @@ static const char *TAG = "peripherals";
 #endif
 #endif
 
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+extern "C" void qemu_eth_start(void);
+#endif
+
 Peripherals::Peripherals()
   {
   ESP_LOGI(TAG, "Initialising OVMS Peripherals...");
@@ -211,6 +215,12 @@ Peripherals::Peripherals()
 #ifdef CONFIG_OVMS_COMP_EXT12V
   m_ext12v = new ext12v("ext12v");
 #endif // #ifdef CONFIG_OVMS_COMP_EXT12V
+
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+  // QEMU OpenCores Ethernet (openeth): bring up the emulated network
+  // interface, see main/ovms_qemu_eth.cpp
+  qemu_eth_start();
+#endif // #ifdef CONFIG_OVMS_QEMU_OPENETH
   }
 
 Peripherals::~Peripherals()
