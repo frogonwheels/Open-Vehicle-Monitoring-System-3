@@ -1153,8 +1153,15 @@ void OvmsNetManager::DoSafePrioritiseAndIndicate()
   // Check if vehicle is on and cellular modem priority while on is requested:
   bool prefer_modem = m_cfg_modem_prefer_on && StandardMetrics.ms_v_env_on->AsBool();
 
+  // WiFi may be compiled out (e.g. QEMU builds, where there is no WiFi MAC):
+  bool wifi_ready = false;
+#ifdef CONFIG_OVMS_COMP_WIFI
+  wifi_ready = MyPeripherals && MyPeripherals->m_esp32wifi &&
+               MyPeripherals->m_esp32wifi->WifiHasIp();
+#endif // CONFIG_OVMS_COMP_WIFI
+
   // Priority order...
-  if (m_connected_modem && (prefer_modem || !m_connected_wifi || !MyPeripherals || !MyPeripherals->m_esp32wifi || !MyPeripherals->m_esp32wifi->WifiHasIp()))
+  if (m_connected_modem && (prefer_modem || !m_connected_wifi || !wifi_ready))
     {
     // Modem is up and preferred (or Wifi is not available/ready)
     SetNetType("modem");
@@ -1167,14 +1174,13 @@ void OvmsNetManager::DoSafePrioritiseAndIndicate()
               MyPeripherals->m_cellular_modem->m_ppp &&
               MyPeripherals->m_cellular_modem->m_ppp->m_connected;
     }
-  else if (m_connected_wifi && MyPeripherals && MyPeripherals->m_esp32wifi &&
-           (MyPeripherals->m_esp32wifi->WifiHasIp() || !m_connected_modem))
+  else if (m_connected_wifi && (wifi_ready || !m_connected_modem))
     {
     // Wifi is up (or no modem fallback available)
     SetNetType("wifi");
     search = "st";
     dns = m_dns_wifi;
-    m_has_ip = MyPeripherals->m_esp32wifi->WifiHasIp();
+    m_has_ip = wifi_ready;
     }
   StdMetrics.ms_m_net_ip->SetValue(m_has_ip);
 

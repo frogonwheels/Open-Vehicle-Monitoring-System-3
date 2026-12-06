@@ -176,6 +176,8 @@ config OVMS_QEMU_OPENETH
         "-nic user,model=open_eth". The workarounds bypass the emulated SAR
         ADC busy-wait, the floating SW2 factory-reset input, and the
         minute-long RSA host-key generation under TCG (no MPI emulation).
+        This option also disables the WiFi component, because the emulated
+        ESP32 has no WiFi MAC and probing it panics and reboots the module.
         This has no function on real hardware and is not compiled into
         production firmware.
 
@@ -778,8 +780,13 @@ config OVMS_COMP_WIFI
     bool "Include support for WIFI"
     default y
     depends on OVMS
+    depends on !OVMS_QEMU_OPENETH
     help
         Enable to include support for wifi communications.
+
+        This is disabled in QEMU builds, because the emulated ESP32 has no
+        WiFi MAC: probing it panics and reboots the module until the crash
+        counter gives up. Use the openeth interface instead.
 
 config OVMS_COMP_MAX7317
     bool "Include support for MAX7317 GPIO expander"
