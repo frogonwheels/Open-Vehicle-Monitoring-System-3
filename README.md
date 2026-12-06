@@ -40,6 +40,22 @@ Instructions for ESP-IDF v5.3.1:
 * Initialise the submodules: `git submodule update --init --recursive`.
 * Build as usual (`idf.py build`, etc.).
 
+Boot testing under QEMU:
+* The firmware boots to the `OVMS#` console under the Espressif QEMU fork
+  **9.2.2 or newer** ([espressif/qemu releases](https://github.com/espressif/qemu/releases)).
+  The QEMU 8.0.0 build bundled with ESP-IDF 5.3.1 cannot run it: it resets
+  `CPENABLE` with the FPU disabled (aborting on the first floating-point
+  instruction before the scheduler starts) and returns zeros for APP-CPU
+  reads of PSRAM.
+* `idf.py qemu` boots the module once a QEMU >= 9.2.2 binary is on the PATH.
+  The first boot on a blank store reformats the FAT partition (this takes a
+  few seconds); the events task exempts that from its queue timeout, as it
+  does for OTA flash jobs.
+* QEMU does not emulate the WiFi MAC, so `CONFIG_OVMS_COMP_WIFI` is disabled
+  in QEMU builds: enabling it would panic (`LoadStorePIFAddrError`) and reboot
+  the module while probing the PHY. Use the openeth interface instead. The
+  MCP2515 CAN buses report absent, as expected without the hardware attached.
+
 ---
 
 # Open-Vehicle-Monitoring-System-3 (OVMS3)
