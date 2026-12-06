@@ -30,6 +30,10 @@
 > * MQTT 5 topic aliasing and the mTLS / SD-card firmware update paths are
 >   build-tested but still need validation against a real MQTT 5 broker and on
 >   hardware (QEMU or device).
+> * QEMU builds use a fixed 12.8 V ADC reading, skip the SW2 input and have no
+>   CAN buses. A simulated-peripheral layer is a future TODO: configurable ADC
+>   voltage, a virtual CAN bus driven by the existing `can <bus> rx ...`
+>   command, and SW2/GPIO injection.
 >
 > Compatibility with the OVMS 3.3 (ESP-IDF 3.x) branch is kept where practical,
 > but changes are primarily tested on ESP-IDF 5.
