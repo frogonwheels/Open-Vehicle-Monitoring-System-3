@@ -178,8 +178,7 @@ void OvmsWebServer::NetManInit(std::string event, void* data)
     }
 
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-  struct mg_tls_opts opts = {};
-  memset(&opts, 0, sizeof(opts));
+  // (TLS options are built per accepted connection in EventHandler.)
 #else /* MG_VERSION_NUMBER */
   char *error_string;
   struct mg_bind_opts bind_opts = {};
@@ -214,29 +213,32 @@ void OvmsWebServer::NetManInit(std::string event, void* data)
 #ifdef CONFIG_MG_ENABLE_SSL
   // bind https:
   if (path_exists("/store/tls/webserver.crt") && path_exists("/store/tls/webserver.key")) {
-    ESP_LOGI(TAG, "Binding to port 443 (https)");
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-    nc = mg_http_listen(mgr, ":443", EventHandler, NULL);
-    opts.cert = mg_str("/store/tls/webserver.crt");
-    opts.key = mg_str("/store/tls/webserver.key");
+    // Mongoose 7's mg_tls_opts take the PEM contents, not a file path, and
+    // TLS is initialised per accepted connection (see EventHandler), so load
+    // the certificate and key into memory for the accept path.
+    if ((load_file("/store/tls/webserver.crt", m_tls_cert) != 0) ||
+        (load_file("/store/tls/webserver.key", m_tls_key) != 0))
+      {
+      ESP_LOGE(TAG, "Cannot read /store/tls/webserver.crt / .key, HTTPS not started");
+      }
+    else
+      {
+      ESP_LOGI(TAG, "Binding to port 443 (https)");
+      if (mg_http_listen(mgr, ":443", EventHandler, NULL) == NULL)
+        ESP_LOGE(TAG, "Cannot bind to port 443 (https)");
+      }
 #else /* MG_VERSION_NUMBER */
+    ESP_LOGI(TAG, "Binding to port 443 (https)");
     bind_opts.ssl_cert = "/store/tls/webserver.crt";
     bind_opts.ssl_key = "/store/tls/webserver.key";
     nc = mg_bind_opt(mgr, ":443", EventHandler, bind_opts);
-#endif /* MG_VERSION_NUMBER */
     if (!nc) {
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-      ESP_LOGE(TAG, "Cannot bind to port 443 (https)");
-#else /* MG_VERSION_NUMBER */
       ESP_LOGE(TAG, "Cannot bind to port 443 (https): %s", error_string);
-#endif /* MG_VERSION_NUMBER */
     } else {
-#if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
-      mg_tls_init(nc, &opts);
-#else /* MG_VERSION_NUMBER */
       mg_set_protocol_http_websocket(nc);
-#endif /* MG_VERSION_NUMBER */
     }
+#endif /* MG_VERSION_NUMBER */
   }
 #endif // CONFIG_MG_ENABLE_SSL
 }
@@ -620,6 +622,21 @@ void OvmsWebServer::EventHandler(mg_connection *nc, int ev, void *p)
   switch (ev)
   {
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    case MG_EV_ACCEPT:                      // new inbound connection
+      {
+      // TLS is per connection in Mongoose 7: initialise it here for the
+      // connections accepted by the https listener. The plain http
+      // listener accepts on port 80 and must stay plaintext.
+      if (mg_ntohs(nc->loc.port) == 443)
+        {
+        struct mg_tls_opts opts = {};
+        opts.cert = mg_str(MyWebServer.m_tls_cert.c_str());
+        opts.key = mg_str(MyWebServer.m_tls_key.c_str());
+        mg_tls_init(nc, &opts);
+        }
+      }
+      break;
+
     case MG_EV_WS_OPEN:                     // new websocket connection
 #else /* MG_VERSION_NUMBER */
     case MG_EV_WEBSOCKET_HANDSHAKE_DONE:    // new websocket connection

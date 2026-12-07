@@ -752,6 +752,11 @@ class OvmsWebServer : public ExternalRamAllocated, MongooseClient
     int                       m_shutdown_countdown;
     uint32_t                  m_tick;
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+    // HTTPS server certificate and key (PEM contents), loaded from
+    // /store/tls/webserver.crt and .key: Mongoose 7 takes the contents in
+    // mg_tls_opts and initialises TLS per accepted connection.
+    extram::string            m_tls_cert;
+    extram::string            m_tls_key;
   protected:
     struct mg_timer           m_session_timer;
 #endif /* MG_VERSION_NUMBER */
