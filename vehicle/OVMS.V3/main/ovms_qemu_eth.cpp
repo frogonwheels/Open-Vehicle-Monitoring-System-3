@@ -104,7 +104,11 @@ static void qemu_eth_indicate(const esp_ip4_addr_t *ip)
   // m_network_any is the gate for OvmsNetManager::StartMongooseTask(), which
   // in turn signals "network.mgr.init" (telnet / web server listeners) and
   // provides the Mongoose runtime the server v3 connection runs on.
-  // The wifi and modem flags stay down, so nothing later retracts this.
+  // Record the link in m_connected_eth as well: the aggregate connectivity is
+  // recomputed from the wifi/modem flags whenever they change (the modem
+  // powers off during auto init), which would otherwise retract this
+  // connection and stop the Mongoose task again.
+  MyNetManager.m_connected_eth = true;
   MyNetManager.m_connected_any = true;
   MyNetManager.m_network_any = true;
   StdMetrics.ms_m_net_connected->SetValue(true);

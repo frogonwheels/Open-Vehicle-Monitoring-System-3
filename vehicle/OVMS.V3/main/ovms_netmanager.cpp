@@ -368,6 +368,9 @@ OvmsNetManager::OvmsNetManager()
   m_not_connected_counter = 0;
   m_connected_wifi = false;
   m_connected_modem = false;
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+  m_connected_eth = false;
+#endif
   m_connected_any = false;
   m_has_ip = false;
   m_wifi_sta = false;
@@ -1120,6 +1123,10 @@ void OvmsNetManager::SetNetType(std::string type)
       MyPeripherals->m_cellular_modem->UpdateNetMetrics();
 #endif // CONFIG_OVMS_COMP_CELLULAR
     }
+  else if (type == "ethernet")
+    {
+    StdMetrics.ms_m_net_type->SetValue(type);
+    }
   else
     {
       StdMetrics.ms_m_net_type->SetValue("none");
@@ -1147,6 +1154,14 @@ void OvmsNetManager::DoSafePrioritiseAndIndicate()
   // A convenient place to keep track of connectivity in general
   m_connected_any = m_connected_wifi || m_connected_modem;
   m_network_any = m_connected_wifi || m_connected_modem || m_wifi_ap;
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+  // The emulated openeth interface is a network connection too. Include it in
+  // the aggregate so wifi/modem state changes cannot retract it: during auto
+  // init the modem powers off, which would otherwise clear the connection the
+  // openeth interface established and stop the Mongoose task again.
+  m_connected_any = m_connected_any || m_connected_eth;
+  m_network_any = m_network_any || m_connected_eth;
+#endif // CONFIG_OVMS_QEMU_OPENETH
   StdMetrics.ms_m_net_connected->SetValue(m_connected_any);
   m_has_ip = false;
 
@@ -1182,10 +1197,28 @@ void OvmsNetManager::DoSafePrioritiseAndIndicate()
     dns = m_dns_wifi;
     m_has_ip = wifi_ready;
     }
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+  else if (m_connected_eth)
+    {
+    // QEMU openeth: only present in emulation, where wifi/modem are absent.
+    // The interface configures its own slirp address, gateway and DNS, so
+    // there is no lwIP interface search to do here.
+    SetNetType("ethernet");
+    m_has_ip = true;
+    }
+#endif // CONFIG_OVMS_QEMU_OPENETH
   StdMetrics.ms_m_net_ip->SetValue(m_has_ip);
 
   if (search == NULL)
     {
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+    if (m_connected_eth)
+      {
+      // openeth netif already carries the default route; leave it in place
+      m_tcpip_callback_done.Give();
+      return;
+      }
+#endif // CONFIG_OVMS_QEMU_OPENETH
     SetNetType("none");
     m_tcpip_callback_done.Give();
     return;

@@ -152,6 +152,9 @@ class OvmsNetManager
     int m_not_connected_counter;
     bool m_connected_wifi;
     bool m_connected_modem;
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+    bool m_connected_eth;               // QEMU openeth interface up with IP
+#endif
     bool m_connected_any;
     bool m_has_ip;
     bool m_wifi_sta;
