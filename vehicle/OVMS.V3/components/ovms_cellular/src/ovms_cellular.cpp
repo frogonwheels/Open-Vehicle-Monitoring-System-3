@@ -144,7 +144,7 @@ void modem::Task()
     .use_ref_tick = 0,
 #else
     .source_clk = UART_SCLK_DEFAULT,
-    .flags = {0}, // IDF v5 added this field
+    .flags = {}, // IDF v5 added this field
 #endif
     };
   uart_param_config(m_uartnum, &uart_config);

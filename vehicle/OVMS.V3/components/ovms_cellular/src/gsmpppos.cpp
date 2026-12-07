@@ -43,7 +43,12 @@ static const char *TAG = "gsm-ppp";
 #include <netif/ppp/pppapi.h>
 #endif
 
+#if ESP_IDF_VERSION_MAJOR > 5 || (ESP_IDF_VERSION_MAJOR == 5 && ESP_IDF_VERSION_MINOR >= 5)
+// ESP-IDF v5.5 lwIP: pppos_output_cb_fn takes (ppp_pcb *, const void *, u32_t, void *)
+static u32_t GsmPPPOS_OutputCallback(ppp_pcb *pcb, const void *data, u32_t len, void *ctx)
+#else
 static u32_t GsmPPPOS_OutputCallback(ppp_pcb *pcb, u8_t *data, u32_t len, void *ctx)
+#endif
   {
   GsmPPPOS* me = (GsmPPPOS*)ctx;
 
@@ -54,7 +59,7 @@ static u32_t GsmPPPOS_OutputCallback(ppp_pcb *pcb, u8_t *data, u32_t len, void *
   if (!me->m_mux) return 0;
 
   MyCommandApp.HexDump(TAG, "tx", (const char*)data, len);
-  return me->m_mux->tx(me->m_channel, data, len);
+  return me->m_mux->tx(me->m_channel, (const char*)data, len);
   }
 
 static void GsmPPPOS_StatusCallback(ppp_pcb *pcb, int err_code, void *ctx)

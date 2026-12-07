@@ -33,6 +33,7 @@ static const char *TAG = "metrics";
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <sstream>
 #include <functional>
 #include <map>
@@ -2186,11 +2187,17 @@ OvmsMetricFloat::OvmsMetricFloat(const char* name, uint16_t autostale, metric_un
     else
       {
       m_valuep = reinterpret_cast<float*>(&vp->value);
-      if (m_value != *m_valuep)
+      // Global constructors run before the scheduler starts, and ESP-IDF >=
+      // v5.5 no longer has the FPU enabled in that phase (it is attached to
+      // tasks lazily). Adopt the persisted value using integer operations
+      // only: a float compare or load here compiles to FPU instructions and
+      // aborts the boot with a coprocessor exception on v5.5. The value is
+      // deliberately not logged here for the same reason (float formatting).
+      if (memcmp(&m_value, m_valuep, sizeof(m_value)) != 0)
         {
-        m_value = *m_valuep;
+        memcpy(&m_value, m_valuep, sizeof(m_value));
         SetModified(true);
-        ESP_LOGI(TAG, "persist %s = %s", name, AsUnitString().c_str());
+        ESP_LOGI(TAG, "persist %s restored", name);
         }
       }
     }

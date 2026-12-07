@@ -296,7 +296,14 @@ extern "C" {
     /* Call the ErrorCallback from OVMS/ESP-IDF3 - adding the `reset_hint` parameter */
     Boot::ErrorCallback(info->frame, info->core, g_panic_abort, reset_hint);
 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)
+    /* ESP-IDF v5.5 removed esp_panic_handler_reconfigure_wdts(): the real
+     * panic handler now reconfigures the watchdogs itself at entry (feed,
+     * Timer Group WDT disable, optional RTC WDT), so there is nothing to
+     * replicate here. */
+#else
     esp_panic_handler_reconfigure_wdts();
+#endif
 
     /* Call the original panic handler function to finish processing this error (creating a core dump for example...) */
     __real_esp_panic_handler(info);
