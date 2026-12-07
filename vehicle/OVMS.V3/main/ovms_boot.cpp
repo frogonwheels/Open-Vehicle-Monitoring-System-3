@@ -32,7 +32,12 @@
 static const char *TAG = "boot";
 
 #include "freertos/FreeRTOS.h"
+#if ESP_IDF_VERSION_MAJOR >= 5
+// IDF v5 moved this header: the old path is a deprecated shim that warns.
+#include "xtensa_api.h"
+#else
 #include "freertos/xtensa_api.h"
+#endif
 #if ESP_IDF_VERSION_MAJOR >= 5
 #include "soc/uart_reg.h"
 #endif
@@ -354,7 +359,7 @@ Boot::Boot()
         init_cfg.unit_id = ADC_UNIT_1;
         init_cfg.ulp_mode = ADC_ULP_MODE_DISABLE;
         adc_oneshot_chan_cfg_t chan_cfg = {};
-        chan_cfg.atten = ADC_ATTEN_DB_11;
+        chan_cfg.atten = ADC_ATTEN_DB_12; // ADC_ATTEN_DB_11 is deprecated in v5
         chan_cfg.bitwidth = ADC_BITWIDTH_12;
         if (adc_oneshot_new_unit(&init_cfg, &adc_handle) == ESP_OK)
           {
@@ -718,8 +723,10 @@ extern "C" void esp_task_wdt_isr_user_handler(void)
 #if ESP_IDF_VERSION_MAJOR < 4
   esp_task_wdt_get_trigger_tasknames(boot_data.wdt_tasknames, sizeof(boot_data.wdt_tasknames));
 #else
+  // ESP-IDF >= 4 has no ISR-safe API to enumerate the tasks that triggered
+  // the TWDT; the TWDT handler itself logs them ("Tasks currently running"),
+  // so only mark the boot-data copy as unavailable for the crash report.
   snprintf(boot_data.wdt_tasknames, sizeof(boot_data.wdt_tasknames), "(unavailable)");
-  #warning "(TODO) ESP-IDF >= 4 : list of tasks triggering WDT not available."
 #endif
   }
 

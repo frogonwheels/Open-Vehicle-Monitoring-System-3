@@ -73,6 +73,7 @@ ConsoleAsync::ConsoleAsync()
     .use_ref_tick = 0,
 #else
     .source_clk = UART_SCLK_DEFAULT,
+    .flags = {0}, // IDF v5 added this field
 #endif
     };
   // Set UART parameters

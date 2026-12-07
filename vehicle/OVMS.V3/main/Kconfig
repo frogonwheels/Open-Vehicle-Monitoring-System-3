@@ -38,7 +38,7 @@ config OVMS_HW_BASE_3_1
 endchoice # OVMS_HW_MODEL
 
 choice OVMS_HW_SELECT_GPIO_MAP
-    prompt "Choose GPIO Mapping "
+    prompt "Choose GPIO Mapping"
         default OVMS_HW_DEFAULT_GPIO_MAP
         help
                 OVMS_HW_DEFAULT_GPIO_MAP                Default GPIO assignment of OVMS module
@@ -57,7 +57,7 @@ config OVMS_HW_REMAP_GPIO
 endchoice # OVMS_HW_SELECT_GPIO_MAP
 
 config OVMS_GPIO_MAP_FILE
-    string "File with GPIO mapping: "
+    string "File with GPIO mapping:"
     default NONE
     depends on OVMS_HW_REMAP_GPIO
     help

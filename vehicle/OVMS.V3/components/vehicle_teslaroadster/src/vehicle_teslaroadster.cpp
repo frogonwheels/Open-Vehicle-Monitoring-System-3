@@ -1237,6 +1237,7 @@ bool OvmsVehicleTeslaRoadster::TPMSRead(std::vector<uint32_t> *tpms)
     .use_ref_tick = 0,
 #else
     .source_clk = UART_SCLK_DEFAULT,
+    .flags = {0}, // IDF v5 added this field
 #endif
   };
   uart_param_config(uart, &uart_config);
@@ -1315,6 +1316,7 @@ bool OvmsVehicleTeslaRoadster::TPMSWrite(std::vector<uint32_t> &tpms)
     .use_ref_tick = 0,
 #else
     .source_clk = UART_SCLK_DEFAULT,
+    .flags = {0}, // IDF v5 added this field
 #endif
   };
   uart_param_config(uart, &uart_config);

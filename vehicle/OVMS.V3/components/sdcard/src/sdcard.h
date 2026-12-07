@@ -36,7 +36,6 @@
 #include "esp_vfs_fat.h"
 #include "driver/sdmmc_host.h"
 #include "driver/sdmmc_defs.h"
-#include <driver/adc.h>
 #include "sdmmc_cmd.h"
 #include "ovms_events.h"
 

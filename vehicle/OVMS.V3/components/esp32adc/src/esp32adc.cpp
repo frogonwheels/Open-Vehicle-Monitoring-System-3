@@ -30,11 +30,10 @@
 
 #include "esp32adc.h"
 
-esp32adc::esp32adc(const char* name, adc1_channel_t channel, adc_bits_width_t width, adc_atten_t attn)
+esp32adc::esp32adc(const char* name, esp32adc_channel_t channel, adc_atten_t attn)
   : pcp(name)
   {
   m_channel = channel;
-  m_width = width;
   m_attn = attn;
 
 #if ESP_IDF_VERSION_MAJOR >= 5
@@ -61,7 +60,8 @@ esp32adc::esp32adc(const char* name, adc1_channel_t channel, adc_bits_width_t wi
     m_adc_handle = NULL;
     }
 #else /* ESP_IDF_VERSION_MAJOR */
-  adc1_config_width(width);
+  // ESP32 SAR ADC is fixed at 12 bit.
+  adc1_config_width(ADC_WIDTH_BIT_12);
   adc1_config_channel_atten(channel,attn);
 #endif /* ESP_IDF_VERSION_MAJOR */
   }

@@ -32,26 +32,34 @@
 #define __ESP32ADC_H__
 
 #include "esp_err.h"
-#include <driver/adc.h>
 #include "pcp.h"
 #include "esp_idf_version.h"
 
 #if ESP_IDF_VERSION_MAJOR >= 5
+// ESP-IDF v5: the legacy adc1_channel_t / adc_bits_width_t types belong to
+// the deprecated driver/adc.h, whose inclusion emits a build warning in
+// every translation unit that reaches this header (via ovms_peripherals.h).
+// The oneshot driver supplies the same channel as adc_channel_t.
 #include "esp_adc/adc_oneshot.h"
+typedef adc_channel_t esp32adc_channel_t;
+#else
+#include <driver/adc.h>
+typedef adc1_channel_t esp32adc_channel_t;
 #endif
 
 class esp32adc : public pcp, public InternalRamAllocated
   {
   public:
-    esp32adc(const char* name, adc1_channel_t channel, adc_bits_width_t width, adc_atten_t attn);
+    // The ESP32 SAR ADC is fixed at 12 bit: the legacy width parameter had
+    // no effect and has no oneshot equivalent, so it is not part of the API.
+    esp32adc(const char* name, esp32adc_channel_t channel, adc_atten_t attn);
     virtual ~esp32adc();
 
   public:
     int read();
 
   protected:
-    adc_bits_width_t m_width;
-    adc1_channel_t m_channel;
+    esp32adc_channel_t m_channel;
     adc_atten_t m_attn;
 #if ESP_IDF_VERSION_MAJOR >= 5
     adc_oneshot_unit_handle_t m_adc_handle = NULL;
