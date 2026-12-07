@@ -72,10 +72,11 @@ Boot testing under QEMU:
   instruction before the scheduler starts) and returns zeros for APP-CPU
   reads of PSRAM.
 * `idf.py qemu` boots the module once a QEMU >= 9.2.2 binary is on the PATH.
-  Use an Espressif QEMU build of **9.2.2_20261109 or newer**: the IDF v5.5
-  on-request tool (`esp_develop_9.2.2_20260417`) has broken flash emulation
-  against this firmware - the store partition fails to mount at the
-  wear-levelling layer. `test/probe_qemu.sh [binary]` checks any build in
+  Use the Espressif QEMU release **`esp-develop-9.2.2-20261109` or newer**:
+  its ESP32 fixes (interrupt matrix, TCG threads, CPENABLE) are required for
+  flash writes to work - the build still pinned by the IDF v5.5 on-request
+  tool (`esp_develop_9.2.2_20260417`) fails the store partition's
+  wear-levelling format. `test/probe_qemu.sh [binary]` checks any build in
   about a minute. The first boot on a blank store reformats the FAT
   partition (this takes a few seconds); the events task exempts that from
   its queue timeout, as it does for OTA flash jobs.
