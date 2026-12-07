@@ -9,9 +9,12 @@ WORK=/home/ovms3/esp/Open-Vehicle-Monitoring-System-3/test/work
 pkill -f "qemu-system-xtensa -M esp32" 2>/dev/null
 sleep 1
 rm -f "$WORK/probe_console.log"
+# Boot on a copy: the probe boots a blank store and the format run would
+# dirty the merged image.
+cp -f "$WORK/flash_image.bin" "$WORK/flash_probe.bin"
 
 "$QEMU_BIN" -M esp32 -m 4M \
-  -drive file="$WORK/flash_image.bin",if=mtd,format=raw \
+  -drive file="$WORK/flash_probe.bin",if=mtd,format=raw \
   -drive file="$WORK/qemu_efuse.bin",if=none,format=raw,id=efuse \
   -global driver=nvram.esp32.efuse,property=drive,value=efuse \
   -global driver=timer.esp32.timg,property=wdt_disable,value=true \

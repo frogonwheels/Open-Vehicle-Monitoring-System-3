@@ -6,6 +6,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=${OVMS_WORK:-$HERE/../work}
 QEMU=${OVMS_QEMU:-}
 IMAGE=${OVMS_QEMU_IMAGE:-$WORK/flash_image.bin}
+# The guest persists its configuration into the image it boots, so run on a
+# per-invocation copy and keep the merged image pristine.
+RUNIMAGE="$WORK/flash_run_mqtt31.bin"
 EFUSE=${OVMS_QEMU_EFUSE:-$WORK/qemu_efuse.bin}
 CONSOLE=${OVMS_CONSOLE:-tcp:127.0.0.1:5555}
 MODULE_BROKER=${OVMS_MODULE_BROKER:-10.0.2.2}
@@ -31,8 +34,9 @@ QPID=""
 if [ -n "$QEMU" ]; then
   pkill -f "qemu-system-xtensa -M esp32" 2>/dev/null
   sleep 1
+  cp -f "$IMAGE" "$RUNIMAGE"
   "$QEMU" -M esp32 -m 4M \
-    -drive file="$IMAGE",if=mtd,format=raw \
+    -drive file="$RUNIMAGE",if=mtd,format=raw \
     -drive file="$EFUSE",if=none,format=raw,id=efuse \
     -global driver=nvram.esp32.efuse,property=drive,value=efuse \
     -global driver=timer.esp32.timg,property=wdt_disable,value=true \

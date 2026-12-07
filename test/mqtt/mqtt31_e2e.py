@@ -33,6 +33,9 @@ con.run('config set auto init no')
 con.run('config set vehicle id qemu01')
 con.run(f'config set server.v3 server {BROKER}')
 con.run('config set server.v3 port 11883')
+# Pin the transport explicitly: this suite is the plaintext 3.1.1 case, and a
+# module previously used for the mTLS suite would still have tls configured.
+con.run('config set server.v3 tls no')
 con.run('config set server.v3 mqtt5 no')
 con.run('server v3 stop')
 con.run('server v3 start')

@@ -95,6 +95,10 @@ bash test/mtls/run_mtls.sh webinject             # W1: HTTPS web UI
 
 - The console under load can lag one command behind; `test/ovmsconsole.py`
   anchors every command on its own echo before accepting the prompt.
+- QEMU boots the guest on a per-invocation copy of the merged image, so runs
+  never contaminate each other through persisted configuration and
+  `test/work/flash_image.bin` stays pristine. Regenerate it any time with
+  `idf.py merge-bin`.
 - The test PKI is EC P-256: under QEMU's TCG emulation the handshake takes
   ~12 s; RSA-2048 (e.g. the SSH host keygen) takes minutes.
 - Each QEMU run starts from the merged image, so the module boots with a
