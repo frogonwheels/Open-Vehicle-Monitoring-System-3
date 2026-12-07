@@ -39,8 +39,13 @@
 >   negotiation, alias registration and reuse with empty topics, fall-back to
 >   plain topics once the broker's alias capacity is used up, and a QoS 1
 >   notification with PUBACK. The MQTT 3.1.1 default is regression-tested the
->   same way (level-4 CONNECT, no properties, no aliases). The mTLS and
->   SD-card firmware update paths are build-tested and still need validation.
+>   same way (level-4 CONNECT, no properties, no aliases). mTLS client
+>   certificate authentication for `server.v3` and the HTTPS webserver listener
+>   are validated the same way (EC P-256 PKI, ~12 s handshake under TCG,
+>   clean rejection and recovery paths, `alert unknown ca` / `alert bad
+>   certificate` on the module side for untrusted or mismatched server
+>   certificates). The SD-card firmware update path is build-tested and still
+>   needs validation.
 > * QEMU builds use a fixed 12.8 V ADC reading, skip the SW2 input and have no
 >   CAN buses. A simulated-peripheral layer is a future TODO: configurable ADC
 >   voltage, a virtual CAN bus driven by the existing `can <bus> rx ...`
