@@ -34,9 +34,13 @@
 >   list in the task-watchdog panic dump (`esp_task_wdt_get_trigger_tasknames`)
 >   were specific to the OVMS ESP-IDF fork and are unavailable on upstream
 >   ESP-IDF >= 4; the WDT panic dump records `(unavailable)` for the task list.
-> * MQTT 5 topic aliasing and the mTLS / SD-card firmware update paths are
->   build-tested but still need validation against a real MQTT 5 broker and on
->   hardware (QEMU or device).
+> * MQTT 5 topic aliasing is validated end-to-end under QEMU against a real
+>   broker (mosquitto 2.0.18): level-5 CONNECT, `TOPIC_ALIAS_MAXIMUM`
+>   negotiation, alias registration and reuse with empty topics, fall-back to
+>   plain topics once the broker's alias capacity is used up, and a QoS 1
+>   notification with PUBACK. The MQTT 3.1.1 default is regression-tested the
+>   same way (level-4 CONNECT, no properties, no aliases). The mTLS and
+>   SD-card firmware update paths are build-tested and still need validation.
 > * QEMU builds use a fixed 12.8 V ADC reading, skip the SW2 input and have no
 >   CAN buses. A simulated-peripheral layer is a future TODO: configurable ADC
 >   voltage, a virtual CAN bus driven by the existing `can <bus> rx ...`
