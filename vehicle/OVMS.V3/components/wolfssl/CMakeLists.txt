@@ -50,4 +50,8 @@ if (CONFIG_OVMS_SC_GPL_WOLF)
   set_source_files_properties(wolfssl/src/ssl.c PROPERTIES COMPILE_FLAGS "-Wno-format-truncation -Wno-char-subscripts")
   set_source_files_properties(wolfssl/wolfcrypt/src/random.c PROPERTIES COMPILE_FLAGS "-Wno-implicit-function-declaration")
   set_source_files_properties(wolfssl/wolfcrypt/src/port/Espressif/esp32_aes.c PROPERTIES COMPILE_FLAGS "-Wno-incompatible-pointer-types")
+  # wolfSSL 5.9 keeps a 'heap' debugging variable that is set but never read
+  # when its own XMALLOC hooks are in use; upstream noise, nothing to fix here.
+  set_source_files_properties(wolfssl/wolfcrypt/src/hash.c wolfssl/wolfcrypt/src/aes.c wolfssl/wolfcrypt/src/rsa.c
+    PROPERTIES COMPILE_FLAGS "-Wno-unused-but-set-variable")
 endif ()

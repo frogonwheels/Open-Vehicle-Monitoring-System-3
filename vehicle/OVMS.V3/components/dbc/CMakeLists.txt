@@ -8,7 +8,10 @@ idf_component_register(SRCS "src/dbc_app.cpp" "src/dbc_number.cpp" "src/dbc.cpp"
                        WHOLE_ARCHIVE)
 
 BISON_TARGET(DBCParser ${COMPONENT_DIR}/src/dbc_parser.y ${COMPONENT_DIR}/yacclex/dbc_parser.cpp
-            DEFINES_FILE ${COMPONENT_DIR}/yacclex/dbc_parser.hpp)
+            DEFINES_FILE ${COMPONENT_DIR}/yacclex/dbc_parser.hpp
+            # The DBC grammar has 7 known, long-standing shift/reduce
+            # conflicts; silence bison's report rather than churn the parser.
+            COMPILE_FLAGS "-Wno-conflicts-sr")
 FLEX_TARGET(DBCTokeniser ${COMPONENT_DIR}/src/dbc_tokeniser.l ${COMPONENT_DIR}/yacclex/dbc_tokeniser.cpp
             DEFINES_FILE ${COMPONENT_DIR}/yacclex/dbc_tokeniser.hpp)
 ADD_FLEX_BISON_DEPENDENCY(DBCTokeniser DBCParser)

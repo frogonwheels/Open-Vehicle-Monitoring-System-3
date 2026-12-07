@@ -12,4 +12,8 @@ idf_component_register(SRCS ${srcs}
 
 if (CONFIG_OVMS_SC_GPL_MONGOOSE AND CONFIG_OVMS_SC_GPL_WOLF AND CONFIG_OVMS_COMP_SSH)
   component_compile_definitions(WOLFSSL_USER_SETTINGS)
+  # wolfSSL's settings.h carries an advisory #warning ("Contact wolfSSL
+  # support...") that fires wherever its headers are included; third-party
+  # notice, not our bug (see also the wolfssl/wolfssh components).
+  component_compile_options("-Wno-cpp")
 endif ()

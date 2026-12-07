@@ -132,5 +132,18 @@ idf_component_register(SRCS ${srcs}
 
 if (CONFIG_OVMS_SC_ZIP)
   component_compile_definitions(HAVE_CONFIG_H)
-  component_compile_options("-Wno-pointer-sign" "-Wno-implicit-function-declaration" "-Wno-maybe-uninitialized" "-Wno-unused-but-set-variable" "-Wstack-usage=512")
+  # -Wno-pointer-sign and -Wno-implicit-function-declaration are C-only
+  # diagnostics; scope them to C sources so the C++ ones do not warn about
+  # the flags themselves.
+  component_compile_options("$<$<COMPILE_LANGUAGE:C>:-Wno-pointer-sign>"
+                            "$<$<COMPILE_LANGUAGE:C>:-Wno-implicit-function-declaration>"
+                            "-Wno-maybe-uninitialized" "-Wno-unused-but-set-variable" "-Wstack-usage=512")
+  # Upstream libzip sources: unused locals in disabled code paths and one
+  # stack-heavy function; nothing we can fix on our side.
+  set_source_files_properties(libzip/lib/zip_fdopen.c libzip/lib/zip_dirent.c
+    PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
+  # zip_open() uses an 832 byte stack frame; upstream code, exempt it from
+  # the component stack budget check rather than restructure it.
+  set_source_files_properties(libzip/lib/zip_open.c
+    PROPERTIES COMPILE_FLAGS "-Wno-stack-usage")
 endif ()

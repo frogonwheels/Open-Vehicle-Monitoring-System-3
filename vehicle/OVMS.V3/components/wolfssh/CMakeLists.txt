@@ -18,5 +18,9 @@ idf_component_register(SRCS ${srcs}
 if (CONFIG_OVMS_SC_GPL_WOLF)
   component_compile_definitions(WOLFSSL_USER_SETTINGS)
   component_compile_options("-Wno-maybe-uninitialized")
-
+  # The vendored wolfSSL settings.h carries an advisory #warning ("Contact
+  # wolfSSL support ...") and wolfSSH's own misc.c notes it is redundant when
+  # inline is enabled (it became a mandatory part of the library in 1.5, so
+  # it must stay compiled). Both are third-party notices, not our bugs.
+  component_compile_options("-Wno-cpp")
 endif ()
