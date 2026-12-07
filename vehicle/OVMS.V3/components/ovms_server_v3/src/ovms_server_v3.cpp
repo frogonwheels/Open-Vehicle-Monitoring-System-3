@@ -83,6 +83,17 @@ static void OvmsServerV3MongooseCallback(struct mg_connection *nc, int ev, void 
         memset(&tlsopts, 0, sizeof(tlsopts));
         tlsopts.ca = mg_str(MyOvmsTLS.GetTrustedList());
         tlsopts.name = mg_str(MyOvmsServerV3->m_server.c_str());
+        // MQTT mTLS, as in the pre-Mongoose-7 code: present a client
+        // certificate to brokers that require one. Mongoose 7's mg_tls_opts
+        // take the PEM contents (not a file path), so load the files.
+        extram::string clientcert, clientkey;
+        if ((load_file("/store/tls/serverv3_client.crt", clientcert) == 0) &&
+            (load_file("/store/tls/serverv3_client.key", clientkey) == 0))
+          {
+          tlsopts.cert = mg_str(clientcert.c_str());
+          tlsopts.key = mg_str(clientkey.c_str());
+          ESP_LOGI(TAG, "Using MQTT mTLS client certificate authentication");
+          }
         mg_tls_init(nc, &tlsopts);
         }
 #endif
