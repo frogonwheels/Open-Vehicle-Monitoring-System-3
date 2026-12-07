@@ -7,7 +7,7 @@
 > * Builds cleanly with ESP-IDF v5.3.1 using CMake / `idf.py`. Older ESP-IDF
 >   versions are still handled in the source (`ESP_IDF_VERSION` guards) but are
 >   no longer exercised by CI.
-> * Continuous integration builds the firmware against `espressif/idf:v5.3.1`
+> * Continuous integration builds the firmware against `espressif/idf:v5.5`
 >   on pushes and pull requests.
 > * Networking uses a single stack: **Mongoose 7.24** (un-patched upstream
 >   `cesanta/mongoose`), replacing the previous Mongoose 6 fork. TLS runs on
@@ -54,11 +54,12 @@
 > Compatibility with the OVMS 3.3 (ESP-IDF 3.x) branch is kept where practical,
 > but changes are primarily tested on ESP-IDF 5.
 
-Instructions for ESP-IDF v5.3.1:
-* Install ESP-IDF v5.3.1 and make sure the toolchain works, following the
-  [ESP-IDF v5.3 getting started guide](https://docs.espressif.com/projects/esp-idf/en/v5.3.1/esp32/get-started/index.html).
+Instructions for ESP-IDF v5.5:
+* Install ESP-IDF v5.5 and make sure the toolchain works, following the
+  [ESP-IDF v5.x getting started guide](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32/get-started/index.html).
 * Initialise the submodules: `git submodule update --init --recursive`.
-* Build as usual (`idf.py build`, etc.).
+* Build as usual (`idf.py build`, etc.). ESP-IDF v5.3.1 also builds; v5.5 is
+  the current baseline.
 
 Boot testing under QEMU:
 * A reusable integration-test harness (MQTT 5 / 3.1.1, mTLS, HTTPS) lives in
@@ -71,9 +72,13 @@ Boot testing under QEMU:
   instruction before the scheduler starts) and returns zeros for APP-CPU
   reads of PSRAM.
 * `idf.py qemu` boots the module once a QEMU >= 9.2.2 binary is on the PATH.
-  The first boot on a blank store reformats the FAT partition (this takes a
-  few seconds); the events task exempts that from its queue timeout, as it
-  does for OTA flash jobs.
+  Use an Espressif QEMU build of **9.2.2_20261109 or newer**: the IDF v5.5
+  on-request tool (`esp_develop_9.2.2_20260417`) has broken flash emulation
+  against this firmware - the store partition fails to mount at the
+  wear-levelling layer. `test/probe_qemu.sh [binary]` checks any build in
+  about a minute. The first boot on a blank store reformats the FAT
+  partition (this takes a few seconds); the events task exempts that from
+  its queue timeout, as it does for OTA flash jobs.
 * QEMU does not emulate the WiFi MAC, so `CONFIG_OVMS_COMP_WIFI` is disabled
   in QEMU builds: enabling it would panic (`LoadStorePIFAddrError`) and reboot
   the module while probing the PHY. Use the openeth interface instead. The
