@@ -61,6 +61,9 @@ Instructions for ESP-IDF v5.3.1:
 * Build as usual (`idf.py build`, etc.).
 
 Boot testing under QEMU:
+* A reusable integration-test harness (MQTT 5 / 3.1.1, mTLS, HTTPS) lives in
+  `test/` — it drives a module over a QEMU chardev or a physical device's USB
+  console; see `test/README.md`.
 * The firmware boots to the `OVMS#` console under the Espressif QEMU fork
   **9.2.2 or newer** ([espressif/qemu releases](https://github.com/espressif/qemu/releases)).
   The QEMU 8.0.0 build bundled with ESP-IDF 5.3.1 cannot run it: it resets

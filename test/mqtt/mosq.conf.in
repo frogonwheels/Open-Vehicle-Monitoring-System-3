@@ -1,0 +1,5 @@
+listener @PORT@
+allow_anonymous true
+max_keepalive 0
+max_topic_alias 10
+log_type all

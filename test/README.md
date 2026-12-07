@@ -1,0 +1,92 @@
+# Integration tests
+
+Reusable end-to-end tests that drive an OVMS V3 module over its console —
+either **QEMU** (serial chardev over TCP) or a **physical device** (USB
+serial via pyserial). Everything the tests generate (logs, captures, PKI,
+flash images) lives under `test/work/` (git-ignored), *not* in `/tmp`: a
+systemd-tmpfs `/tmp` is wiped on every reboot/WSL restart.
+
+## One-time preparation
+
+```bash
+cd vehicle/OVMS.V3
+idf.py build                       # QEMU config: CONFIG_OVMS_QEMU_OPENETH=y
+idf.py merge-bin --fill-flash-size 16MB -o ../../test/work/flash_image.bin
+
+cd ../../test
+python3 gen_efuse.py               # -> test/work/qemu_efuse.bin
+bash gen_pki.sh                    # -> test/work/pki/
+```
+
+Requirements: `mosquitto` (broker), `openssl` (PKI), and `pyserial` when
+driving a physical device. QEMU must be the Espressif fork >= 9.2.2
+(the 8.0.0 bundled with ESP-IDF 5.3 cannot boot this firmware).
+
+## Target selection
+
+The suites are parameterised by environment variables:
+
+| Variable             | QEMU (default)              | Physical device                        |
+| -------------------- | --------------------------- | -------------------------------------- |
+| `OVMS_CONSOLE`       | `tcp:127.0.0.1:5555`        | `serial:/dev/ttyUSB0:115200`           |
+| `OVMS_QEMU`          | path to `qemu-system-xtensa` | *(unset — module is already running)* |
+| `OVMS_QEMU_IMAGE`    | `test/work/flash_image.bin` | *(unused)*                             |
+| `OVMS_QEMU_EFUSE`    | `test/work/qemu_efuse.bin`  | *(unused)*                             |
+| `OVMS_MODULE_BROKER` | `10.0.2.2` (slirp host)     | this host's LAN IP                     |
+| `OVMS_MODULE_HTTP`   | `https://127.0.0.1:8443`    | `https://<module-ip>:443`              |
+
+If `OVMS_QEMU` is unset the runner assumes the module is already up and
+reachable (a device, or a QEMU you started yourself), and only drives the
+console. For a device: flash a **normal** (non-QEMU) build, configure WiFi,
+and give the host's LAN IP as `OVMS_MODULE_BROKER` so the module can reach
+the test broker and capture proxy on this machine.
+
+## Suites
+
+### MQTT 5 aliasing (`test/mqtt/`)
+
+```bash
+bash test/mqtt/run_mqtt5.sh            # MQTT5: CONNECT, alias registration and reuse
+bash test/mqtt/run_mqtt31.sh           # 3.1.1 default: level-4 CONNECT, no aliases
+```
+
+Starts mosquitto plus a byte-capture proxy (`mqtt_proxy.py`), points the
+module's `server.v3` at the proxy, then verifies on the wire
+(`mqtt_parse.py`): protocol level, `TOPIC_ALIAS_MAXIMUM` negotiation,
+first-pass aliases with full topics, later passes with empty topics, and
+plain-topic fall-back once the alias capacity is used up.
+
+### mTLS / TLS (`test/mtls/`)
+
+```bash
+bash test/mtls/run_mtls.sh happy                 # C4/C5/C6, see below
+bash test/mtls/run_mtls.sh modfail wrongca       # C3: untrusted server CA
+bash test/mtls/run_mtls.sh modfail wrongsan      # C2: mismatched SAN
+bash test/mtls/run_mtls.sh webinject             # W1: HTTPS web UI
+```
+
+- `happy`: installs the CA (`/store/trustedca/`) and the client
+  certificate/key (`/store/tls/serverv3_client.crt/.key`) over the console,
+  reloads the trust list, connects `server.v3` with `tls yes` + `mqtt5 yes`
+  against a broker with `require_certificate true`. Expects the mTLS log
+  line, MQTT login (handshake ~12 s under QEMU TCG with EC P-256), alias
+  evidence over TLS; then removes the client key (broker must reject, module
+  must survive and retry) and restores it (must reconnect).
+- `modfail`: the module must reject the broker's certificate itself
+  (`alert unknown ca` / `alert bad certificate`) and keep retrying without
+  a reboot.
+- `webinject`: installs `/store/tls/webserver.crt/.key`, `module reset`,
+  waits for the HTTPS bind and fetches the web UI over TLS.
+
+## Notes
+
+- The console under load can lag one command behind; `test/ovmsconsole.py`
+  anchors every command on its own echo before accepting the prompt.
+- The test PKI is EC P-256: under QEMU's TCG emulation the handshake takes
+  ~12 s; RSA-2048 (e.g. the SSH host keygen) takes minutes.
+- Each QEMU run starts from the merged image, so the module boots with a
+  blank store (full auto-init, ~35 s to the prompt) and everything the test
+  writes via `vfs echo/append` persists in the image copy for that run.
+- Certificate and key files on the module are plain text and are written
+  line-by-line with `vfs echo` / `vfs append`; `vfs stat` digests are
+  printed so integrity is visible in the logs.

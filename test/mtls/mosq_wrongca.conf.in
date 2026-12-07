@@ -1,0 +1,9 @@
+listener @PORT@
+certfile @PKIDIR@/serverotherca.crt
+keyfile @PKIDIR@/serverotherca.key
+cafile @PKIDIR@/ca.crt
+require_certificate true
+use_identity_as_username true
+allow_anonymous true
+max_keepalive 0
+log_type all
