@@ -19,8 +19,21 @@ bash gen_pki.sh                    # -> test/work/pki/
 ```
 
 Requirements: `mosquitto` (broker), `openssl` (PKI), and `pyserial` when
-driving a physical device. QEMU must be the Espressif fork >= 9.2.2
-(the 8.0.0 bundled with ESP-IDF 5.3 cannot boot this firmware).
+driving a physical device. QEMU must be the Espressif fork >= 9.2.2 — but
+**not the build pinned by IDF v5.5's tool index** (`esp_develop_9.2.2_20260417`):
+with this firmware its flash emulation breaks during the store partition's
+wear-levelling format (`wl_mount: initSections result 0xffffffff`, the store
+never mounts). Builds around `esp_develop_9.2.2_20261109` and later work;
+pass the binary explicitly via `OVMS_QEMU=<path>`. `test/probe_qemu.sh [path]`
+boots the image for ~45 s and reports whether the store mounts, to check any
+QEMU build quickly.
+
+```bash
+# QEMU check (boots, formats a blank store, reports mount/panic status):
+bash test/probe_qemu.sh /path/to/qemu-system-xtensa
+# suites (a shell that has sourced export.sh, with a working QEMU binary):
+OVMS_QEMU=/path/to/qemu-system-xtensa bash test/mtls/run_mtls.sh happy
+```
 
 ## Target selection
 

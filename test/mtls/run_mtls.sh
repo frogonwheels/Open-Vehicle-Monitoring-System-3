@@ -34,6 +34,10 @@ fi
 mkdir -p "$WORK"
 rm -f "$WORK/mosq_mtls.log" "$WORK/mtls_console.log"
 
+# Kill a broker left over from an interrupted run of these suites.
+pkill -f "mosquitto -c .*work/mosq" 2>/dev/null
+sleep 1
+
 case "$PHASE" in
   happy|webinject) TEMPLATE=mosq_mtls.conf.in ;;
   modfail)         TEMPLATE=mosq_$CONF.conf.in ;;
@@ -64,7 +68,7 @@ start_qemu() {
 
 QPID=""
 if [ -n "$QEMU" ]; then
-  pkill -f qemu-system-xtensa 2>/dev/null
+  pkill -f "qemu-system-xtensa -M esp32" 2>/dev/null
   sleep 1
   start_qemu
   QPID=$!

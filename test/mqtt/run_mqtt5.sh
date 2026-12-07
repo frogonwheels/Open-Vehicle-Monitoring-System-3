@@ -27,6 +27,10 @@ mkdir -p "$WORK"
 rm -f "$WORK"/mqtt_c2b.bin "$WORK"/mqtt_b2c.bin "$WORK"/mosq1884.log \
       "$WORK"/mqtt_proxy.log "$WORK"/mqtt5_console.log
 
+# Kill a broker left over from an interrupted run of these suites.
+pkill -f "mosquitto -c .*work/mosq" 2>/dev/null
+sleep 1
+
 sed "s|@PORT@|1884|" "$HERE/mosq.conf.in" > "$WORK/mosq_mqtt.conf"
 mosquitto -c "$WORK/mosq_mqtt.conf" >"$WORK/mosq1884.log" 2>&1 &
 MOSQ=$!
@@ -38,7 +42,7 @@ sleep 1
 
 QPID=""
 if [ -n "$QEMU" ]; then
-  pkill -f qemu-system-xtensa 2>/dev/null
+  pkill -f "qemu-system-xtensa -M esp32" 2>/dev/null
   sleep 1
   "$QEMU" -M esp32 -m 4M \
     -drive file="$IMAGE",if=mtd,format=raw \
