@@ -7,6 +7,19 @@ description: C++ guidance for OVMS/ESP-IDF work, including why static local vari
 
 Applies to the C++ sources under `vehicle/OVMS.V3/` and its components.
 
+## Do not introduce warnings
+
+A warning is a bug to fix, not noise to ignore. New or changed code must
+compile warning-clean — including `-Wall`/`-Wextra` level diagnostics and
+deprecation notices from the vendor headers in use. A clean build makes real
+warnings visible; adding "just one more" hides them.
+
+- Fix the cause rather than casting it away or suppressing the diagnostic.
+- If a warning comes from third-party code the project cannot change, suppress
+  it as narrowly as possible (specific file or symbol, e.g. via the component's
+  `CMakeLists.txt`) and leave a comment explaining why.
+- Never disable a warning class globally to make one instance go away.
+
 ## Avoid static local variables and buffers
 
 Do not use `static` local variables or `static` local buffers unless there is a
