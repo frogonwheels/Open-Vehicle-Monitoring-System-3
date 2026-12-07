@@ -100,7 +100,9 @@
 // its own command line, which broke every external consumer of the headers
 // (wolfssh, console_ssh) with "'CertName' undeclared". Define it here so all
 // users see a consistent DecodedCert layout.
+#ifndef WOLFSSL_CERT_GEN
 #define WOLFSSL_CERT_GEN
+#endif
 #define WOLFSSL_CERT_EXT
 #define NO_WOLFSSL_STUB
 #define WOLFSSL_OLD_PRIME_CHECK

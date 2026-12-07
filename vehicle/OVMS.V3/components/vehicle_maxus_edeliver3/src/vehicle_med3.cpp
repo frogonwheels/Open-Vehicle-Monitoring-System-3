@@ -168,7 +168,9 @@ OvmsVehicleMaxed3::OvmsVehicleMaxed3()
         // Start with the MJ2020/21 list, switched once a MJ2022+ VIN is seen on 0x5B0:
         m_lfp_model = false;
         m_lfp_detected = false;
-        m_last_ignition_ms = m_last_ac_ms = m_last_dc_ms = 0;
+        m_last_ignition_ms = 0;
+        m_last_ac_ms = 0;
+        m_last_dc_ms = 0;
         PollSetPidList(m_can1, obdii_polls_2021);
 
         // Init VIN:

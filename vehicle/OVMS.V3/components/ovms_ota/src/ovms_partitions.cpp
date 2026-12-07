@@ -327,7 +327,6 @@ bool ovms_partition_table_list(OvmsWriter* writer)
         ovms_partition_size_str((uint32_t)entry->size));
       }
     }
-  ovms_partition_table_free(table);
   if (p->magic_id == PARTITION_MD5_MAGIC)
     {
     uint8_t digest[OVMS_MD5_SIZE];
@@ -339,6 +338,10 @@ bool ovms_partition_table_list(OvmsWriter* writer)
       p->data.md5.digest[12], p->data.md5.digest[13], p->data.md5.digest[14], p->data.md5.digest[15],
       (memcmp(&digest, &p->data.md5.digest, OVMS_MD5_SIZE) == 0) ? "pass" : "FAIL");
     }
+
+  // p points one entry past the loop end (the MD5 terminator), so free the
+  // table only after the digest check above has read it.
+  ovms_partition_table_free(table);
 
   return true;
   }

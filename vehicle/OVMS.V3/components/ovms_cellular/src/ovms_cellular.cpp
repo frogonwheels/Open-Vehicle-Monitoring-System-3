@@ -35,6 +35,7 @@ static const char *TAG = "cellular";
 #include "soc/uart_reg.h"
 
 #include <string.h>
+#include <ctype.h>
 #include <algorithm>
 #include <functional>
 #include <codecvt>
@@ -2162,7 +2163,7 @@ void modem::SetProvider(std::string provider)
   // Trim provider, if necessary
   provider.erase(provider.begin(),
                  std::find_if(provider.begin(), provider.end(),
-                 std::not1(std::ptr_fun<int, int>(std::isspace))));
+                 [](unsigned char ch) { return !std::isspace(ch); }));
 
   if (m_provider.compare(provider) != 0)
     {

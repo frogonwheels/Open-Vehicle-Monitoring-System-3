@@ -27,7 +27,6 @@
 */
 
 #include "ovms_log.h"
-static const char *TAG = "webserver";
 
 #include <sstream>
 #include "ovms_webserver.h"
@@ -47,6 +46,10 @@ static const char *TAG = "webserver";
 #define _html(text) (c.encode_html(text).c_str())
 
 #ifdef WEBSRV_HAVE_SETUPWIZARD
+
+// Defined here (inside the guard) so builds without the setup wizard, e.g.
+// the WiFi-less QEMU build, do not carry an unused TAG symbol.
+static const char *TAG = "webserver";
 
 /**
  * HandleCfgInit: /cfg/init: setup wizard dispatcher
