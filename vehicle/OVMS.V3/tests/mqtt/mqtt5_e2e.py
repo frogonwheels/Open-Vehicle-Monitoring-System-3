@@ -30,7 +30,7 @@ print(f'--- boot prompt: {"FOUND" if ok else "TIMEOUT"}', flush=True)
 if not ok:
     sys.exit(1)
 # Let the module get past the boot/auto-init churn before commanding it
-# (see Console.settle in test/ovmsconsole.py).
+# (see Console.settle in tests/ovmsconsole.py).
 con.settle()
 
 con.run('config set auto init no')

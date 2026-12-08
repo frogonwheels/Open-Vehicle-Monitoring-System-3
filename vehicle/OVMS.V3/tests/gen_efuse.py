@@ -8,7 +8,7 @@ tools/idf_py_actions/qemu_ext.py). This script extracts the current default
 from the ESP-IDF checkout when available and falls back to the known
 ESP-IDF 5.3.1 bytes otherwise.
 
-Usage: gen_efuse.py [output]        (default: test/work/qemu_efuse.bin)
+Usage: gen_efuse.py [output]        (default: tests/work/qemu_efuse.bin)
 """
 import binascii
 import os

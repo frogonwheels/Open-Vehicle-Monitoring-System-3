@@ -10,7 +10,7 @@ The CONNACK properties are only decodable knowing the protocol level, which
 comes from the CONNECT in the client->broker stream, so the level is carried
 into the broker->client pass.
 
-Usage: mqtt_parse.py [capture-dir]     (default: test/work)
+Usage: mqtt_parse.py [capture-dir]     (default: tests/work)
 """
 import os
 import sys

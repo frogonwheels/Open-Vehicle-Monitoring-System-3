@@ -3,8 +3,8 @@
 # report whether the store mounts / wl fails / what crashed.
 #   probe_qemu.sh [qemu-binary]     (default: the IDF tool QEMU)
 set -u
-QEMU_BIN=${1:-/home/ovms3/.espressif/tools/qemu-xtensa/esp_develop_9.2.2_20260417/qemu/bin/qemu-system-xtensa}
-WORK=/home/ovms3/esp/Open-Vehicle-Monitoring-System-3/test/work
+QEMU_BIN=${1:-qemu-system-xtensa}
+WORK=$(cd "$(dirname "$0")" && pwd)/work
 
 pkill -f "qemu-system-xtensa -M esp32" 2>/dev/null
 sleep 1

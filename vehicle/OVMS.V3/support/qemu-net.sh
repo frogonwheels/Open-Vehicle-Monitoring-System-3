@@ -20,7 +20,7 @@
 #   telnet 127.0.0.1 2323          telnet console
 #   http://127.0.0.1:8080/         web UI
 #   https://127.0.0.1:8443/        web UI over TLS (needs /store/tls/webserver.crt
-#                                  and .key - see test/README.md, mTLS suite)
+#                                  and .key - see tests/README.md, mTLS suite)
 #
 # Environment:
 #   IDF_PATH          ESP-IDF checkout (no default: set it, or source
@@ -31,7 +31,7 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-PROJ="$HERE/../vehicle/OVMS.V3"
+PROJ="$HERE/.."
 
 if [ -z "${IDF_PATH:-}" ]; then
   echo "IDF_PATH is not set - point it at your ESP-IDF checkout, e.g."
@@ -54,12 +54,12 @@ if ! command -v qemu-system-xtensa >/dev/null 2>&1; then
   exit 1
 fi
 
-# Warn about the known-broken QEMU build (see test/README.md).
+# Warn about the known-broken QEMU build (see tests/README.md).
 if qemu-system-xtensa --version 2>/dev/null | head -1 | grep -q "20260417"; then
   echo "WARNING: this QEMU build (esp_develop_9.2.2_20260417) has broken ESP32"
   echo "flash emulation - the store partition will fail to mount. Use a build"
   echo "from esp_develop_9.2.2_20261109 or newer, or check a binary with:"
-  echo "  test/probe_qemu.sh <path-to-qemu-system-xtensa>"
+  echo "  tests/probe_qemu.sh <path-to-qemu-system-xtensa>"
   echo
 fi
 

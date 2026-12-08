@@ -62,13 +62,14 @@ Instructions for ESP-IDF v5.5:
   the current baseline.
 
 Boot testing under QEMU:
-* `contrib/qemu-net.sh` boots the module under QEMU with the console services
-  reachable from the host (SSH on `127.0.0.1:2222`, telnet on `:2323`, the web
-  UI on `:8080`, HTTPS on `:8443` once a webserver certificate is installed);
-  the serial console stays interactive on stdio.
+* `support/qemu-net.sh` (in the project tree, `vehicle/OVMS.V3/`) boots the
+  module under QEMU with the console services reachable from the host (SSH on
+  `127.0.0.1:2222`, telnet on `:2323`, the web UI on `:8080`, HTTPS on `:8443`
+  once a webserver certificate is installed); the serial console stays
+  interactive on stdio.
 * A reusable integration-test harness (MQTT 5 / 3.1.1, mTLS, HTTPS) lives in
-  `test/` — it drives a module over a QEMU chardev or a physical device's USB
-  console; see `test/README.md`.
+  `vehicle/OVMS.V3/tests/` — it drives a module over a QEMU chardev or a
+  physical device's USB console; see `tests/README.md`.
 * The firmware boots to the `OVMS#` console under the Espressif QEMU fork
   **9.2.2 or newer** ([espressif/qemu releases](https://github.com/espressif/qemu/releases)).
   The QEMU 8.0.0 build bundled with ESP-IDF 5.3.1 cannot run it: it resets
@@ -80,7 +81,7 @@ Boot testing under QEMU:
   its ESP32 fixes (interrupt matrix, TCG threads, CPENABLE) are required for
   flash writes to work - the build still pinned by the IDF v5.5 on-request
   tool (`esp_develop_9.2.2_20260417`) fails the store partition's
-  wear-levelling format. `test/probe_qemu.sh [binary]` checks any build in
+  wear-levelling format. `tests/probe_qemu.sh [binary]` checks any build in
   about a minute. The first boot on a blank store reformats the FAT
   partition (this takes a few seconds); the events task exempts that from
   its queue timeout, as it does for OTA flash jobs.

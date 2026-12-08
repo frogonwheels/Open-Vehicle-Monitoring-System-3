@@ -11,7 +11,7 @@
 #   OVMS_MODULE_BROKER=<host LAN IP>, OVMS_MODULE_HTTP=https://<module-ip>:443.
 #
 # Environment (also see run_mqtt5.sh):
-#   OVMS_PKI_DIR       test PKI (default test/work/pki; gen_pki.sh)
+#   OVMS_PKI_DIR       test PKI (default tests/work/pki; gen_pki.sh)
 #   OVMS_MODULE_HTTP   base URL for the W1 HTTPS fetch
 set -u
 PHASE=${1:-happy}

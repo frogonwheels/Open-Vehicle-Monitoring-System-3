@@ -3,7 +3,7 @@
 Reusable end-to-end tests that drive an OVMS V3 module over its console —
 either **QEMU** (serial chardev over TCP) or a **physical device** (USB
 serial via pyserial). Everything the tests generate (logs, captures, PKI,
-flash images) lives under `test/work/` (git-ignored), *not* in `/tmp`: a
+flash images) lives under `tests/work/` (git-ignored), *not* in `/tmp`: a
 systemd-tmpfs `/tmp` is wiped on every reboot/WSL restart.
 
 ## One-time preparation
@@ -11,11 +11,11 @@ systemd-tmpfs `/tmp` is wiped on every reboot/WSL restart.
 ```bash
 cd vehicle/OVMS.V3
 idf.py build                       # QEMU config: CONFIG_OVMS_QEMU_OPENETH=y
-idf.py merge-bin --fill-flash-size 16MB -o ../../test/work/flash_image.bin
+idf.py merge-bin --fill-flash-size 16MB -o tests/work/flash_image.bin
 
-cd ../../test
-python3 gen_efuse.py               # -> test/work/qemu_efuse.bin
-bash gen_pki.sh                    # -> test/work/pki/
+cd tests
+python3 gen_efuse.py               # -> tests/work/qemu_efuse.bin
+bash gen_pki.sh                    # -> tests/work/pki/
 ```
 
 Requirements: `mosquitto` (broker), `openssl` (PKI), and `pyserial` when
@@ -25,14 +25,14 @@ driving a physical device. QEMU must be the Espressif fork
 build pinned by IDF v5.5's tool index (`esp_develop_9.2.2_20260417`) fails
 the store partition's wear-levelling format. Pass the binary explicitly via
 `OVMS_QEMU=<path>` (IDF only puts the stale pinned build on PATH).
-`test/probe_qemu.sh [path]` boots the image for ~45 s and reports whether
+`tests/probe_qemu.sh [path]` boots the image for ~45 s and reports whether
 the store mounts, to check any QEMU build quickly.
 
 ```bash
 # QEMU check (boots, formats a blank store, reports mount/panic status):
-bash test/probe_qemu.sh /path/to/qemu-system-xtensa
+bash tests/probe_qemu.sh /path/to/qemu-system-xtensa
 # suites (a shell that has sourced export.sh, with a working QEMU binary):
-OVMS_QEMU=/path/to/qemu-system-xtensa bash test/mtls/run_mtls.sh happy
+OVMS_QEMU=/path/to/qemu-system-xtensa bash tests/mtls/run_mtls.sh happy
 ```
 
 ## Target selection
@@ -43,8 +43,8 @@ The suites are parameterised by environment variables:
 | -------------------- | --------------------------- | -------------------------------------- |
 | `OVMS_CONSOLE`       | `tcp:127.0.0.1:5555`        | `serial:/dev/ttyUSB0:115200`           |
 | `OVMS_QEMU`          | path to `qemu-system-xtensa` | *(unset — module is already running)* |
-| `OVMS_QEMU_IMAGE`    | `test/work/flash_image.bin` | *(unused)*                             |
-| `OVMS_QEMU_EFUSE`    | `test/work/qemu_efuse.bin`  | *(unused)*                             |
+| `OVMS_QEMU_IMAGE`    | `tests/work/flash_image.bin` | *(unused)*                             |
+| `OVMS_QEMU_EFUSE`    | `tests/work/qemu_efuse.bin`  | *(unused)*                             |
 | `OVMS_MODULE_BROKER` | `10.0.2.2` (slirp host)     | this host's LAN IP                     |
 | `OVMS_MODULE_HTTP`   | `https://127.0.0.1:8443`    | `https://<module-ip>:443`              |
 
@@ -56,11 +56,11 @@ the test broker and capture proxy on this machine.
 
 ## Suites
 
-### MQTT 5 aliasing (`test/mqtt/`)
+### MQTT 5 aliasing (`tests/mqtt/`)
 
 ```bash
-bash test/mqtt/run_mqtt5.sh            # MQTT5: CONNECT, alias registration and reuse
-bash test/mqtt/run_mqtt31.sh           # 3.1.1 default: level-4 CONNECT, no aliases
+bash tests/mqtt/run_mqtt5.sh            # MQTT5: CONNECT, alias registration and reuse
+bash tests/mqtt/run_mqtt31.sh           # 3.1.1 default: level-4 CONNECT, no aliases
 ```
 
 Starts mosquitto plus a byte-capture proxy (`mqtt_proxy.py`), points the
@@ -69,13 +69,13 @@ module's `server.v3` at the proxy, then verifies on the wire
 first-pass aliases with full topics, later passes with empty topics, and
 plain-topic fall-back once the alias capacity is used up.
 
-### mTLS / TLS (`test/mtls/`)
+### mTLS / TLS (`tests/mtls/`)
 
 ```bash
-bash test/mtls/run_mtls.sh happy                 # C4/C5/C6, see below
-bash test/mtls/run_mtls.sh modfail wrongca       # C3: untrusted server CA
-bash test/mtls/run_mtls.sh modfail wrongsan      # C2: mismatched SAN
-bash test/mtls/run_mtls.sh webinject             # W1: HTTPS web UI
+bash tests/mtls/run_mtls.sh happy                 # C4/C5/C6, see below
+bash tests/mtls/run_mtls.sh modfail wrongca       # C3: untrusted server CA
+bash tests/mtls/run_mtls.sh modfail wrongsan      # C2: mismatched SAN
+bash tests/mtls/run_mtls.sh webinject             # W1: HTTPS web UI
 ```
 
 - `happy`: installs the CA (`/store/trustedca/`) and the client
@@ -93,11 +93,11 @@ bash test/mtls/run_mtls.sh webinject             # W1: HTTPS web UI
 
 ## Notes
 
-- The console under load can lag one command behind; `test/ovmsconsole.py`
+- The console under load can lag one command behind; `tests/ovmsconsole.py`
   anchors every command on its own echo before accepting the prompt.
 - QEMU boots the guest on a per-invocation copy of the merged image, so runs
   never contaminate each other through persisted configuration and
-  `test/work/flash_image.bin` stays pristine. Regenerate it any time with
+  `tests/work/flash_image.bin` stays pristine. Regenerate it any time with
   `idf.py merge-bin`.
 - The test PKI is EC P-256: under QEMU's TCG emulation the handshake takes
   ~12 s; RSA-2048 (e.g. the SSH host keygen) takes minutes.

@@ -15,7 +15,7 @@
 # RSA-2048 handshakes take minutes. All certificates are valid ~15 years so
 # the module clock is always inside the validity window.
 #
-# Usage: gen_pki.sh [output-dir]     (default: test/work/pki)
+# Usage: gen_pki.sh [output-dir]     (default: tests/work/pki)
 set -eu
 OUT=${1:-$(cd "$(dirname "$0")" && pwd)/work/pki}
 mkdir -p "$OUT"

@@ -9,8 +9,8 @@
 # Environment:
 #   OVMS_QEMU           qemu-system-xtensa binary; empty = module is already
 #                       running (physical device or a manually started QEMU)
-#   OVMS_QEMU_IMAGE     merged flash image (default test/work/flash_image.bin)
-#   OVMS_QEMU_EFUSE     efuse blob (default test/work/qemu_efuse.bin)
+#   OVMS_QEMU_IMAGE     merged flash image (default tests/work/flash_image.bin)
+#   OVMS_QEMU_EFUSE     efuse blob (default tests/work/qemu_efuse.bin)
 #   OVMS_CONSOLE        tcp:HOST:PORT | serial:PORT[:BAUD]
 #   OVMS_MODULE_BROKER  address the module is told to connect to
 #   OVMS_WORK           scratch dir for logs and captures
