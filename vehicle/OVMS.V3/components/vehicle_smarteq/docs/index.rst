@@ -163,6 +163,7 @@ The dedicated web page provides monitoring, settings, and manual controls:
   - *12V Reference Voltage* (``[vehicle] 12v.ref``, 12.00–13.00 V, default: 12.50 V).
   - *Start 12V trickle charge at* (calculated as ``[vehicle] 12v.ref`` − ``[vehicle] 12v.alert``, default: 11.75 V).
   - *Park Time Trickle Charge:*
+
     - *Trickle after park days* (``[xsq] 12v.trickle.park.days``, 0 = disabled, 1–60 days, default: 0).
     - *Scheduled time* (``[xsq] 12v.trickle.park.time``, local time ``HH:MM``, default: ``12:00``).
     - *Park trickle duration* (``[xsq] 12v.trickle.park.duration``, 5 / 10 / 15 / 20 / 25 / 30 min, default: 10 min).
