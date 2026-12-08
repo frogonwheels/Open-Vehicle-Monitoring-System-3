@@ -91,6 +91,21 @@ bash tests/mtls/run_mtls.sh webinject             # W1: HTTPS web UI
 - `webinject`: installs `/store/tls/webserver.crt/.key`, `module reset`,
   waits for the HTTPS bind and fetches the web UI over TLS.
 
+### openeth boot-race crash (`tests/openeth_boot_race_repro.sh`)
+
+```bash
+bash tests/openeth_boot_race_repro.sh        # up to 3 boots, stops at the first crash
+```
+
+Reproduces the ESP-IDF RX-path NULL deref described in the top-level README
+(QEMU notes): a 200 ms connect hammer against the forwarded web port from
+`t=0` gives slirp a frame backlog that is delivered the instant the emulated
+MAC enables RX, and a frame landing in the `netif_add()` client-data window
+panics the module. Useful as a regression check when the esp-idf pin moves:
+with the upstream fix in place every boot comes up clean. On a crash it
+prints the symbolized backtrace and the panic block; the full console log
+stays in `tests/work/openeth_crash_console.log`.
+
 ## Notes
 
 - The console under load can lag one command behind; `tests/ovmsconsole.py`

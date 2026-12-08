@@ -97,6 +97,19 @@ Boot testing under QEMU:
   explains any `Duktape: event handling ... took` / websocket queue overflow
   warnings seen while a save is in flight - every task stalls with the cache
   during the write, on hardware the same pause is milliseconds.
+* Do not leave host clients (a browser tab, any scripted poller) connecting
+  to the forwarded ports while a QEMU instance boots: slirp delivers their
+  queued frames the moment the emulated MAC enables RX, and a frame landing
+  in the window where lwIP's `netif_add()` has cleared the netif client data
+  (before ESP-IDF reinstalls the `esp_netif` pointer) crashes the module -
+  `Guru Meditation: LoadProhibited` in `esp_netif_free_rx_buffer`. This is
+  an upstream ESP-IDF bug (it requires `CONFIG_LWIP_PPP_SUPPORT=y`, enabled
+  here for cellular support; PPP-less builds use `netif->state` for the
+  lookup and are immune), not an OVMS defect, and it cannot occur on
+  hardware, where PHY negotiation delays the first frame well past netif
+  bring-up. On a crash the module reboots and normally comes up once the
+  host client is gone. `tests/openeth_boot_race_repro.sh` reproduces it
+  deliberately, for esp-idf issue reports or checking an IDF update.
 * The emulated ESP32 never completes SAR ADC conversions. Under
   `CONFIG_OVMS_QEMU_OPENETH` the 12 V monitor reports a nominal 12.8 V instead
   of calling `adc_oneshot_read()`, which would busy-wait forever in the
