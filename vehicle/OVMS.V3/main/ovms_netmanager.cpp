@@ -1266,6 +1266,11 @@ void OvmsNetManager::MongooseTask()
   // Initialise the mongoose manager
   ESP_LOGD(TAG, "MongooseTask starting");
 #if MG_VERSION_NUMBER >= MG_VERSION_VAL(7, 0, 0)
+  // Mongoose 7 defaults to MG_LL_DEBUG (per-write console traces the OVMS
+  // log framework cannot see); set before mg_mgr_init so its banner is
+  // silenced too.
+  mg_log_set(MG_LL_INFO);
+
   mg_mgr_init(&m_mongoose_mgr);
 
   // Point Mongoose's own async resolver at the DNS server of the current
