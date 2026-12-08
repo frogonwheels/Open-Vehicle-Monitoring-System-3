@@ -62,6 +62,10 @@ Instructions for ESP-IDF v5.5:
   the current baseline.
 
 Boot testing under QEMU:
+* `contrib/qemu-net.sh` boots the module under QEMU with the console services
+  reachable from the host (SSH on `127.0.0.1:2222`, telnet on `:2323`, the web
+  UI on `:8080`, HTTPS on `:8443` once a webserver certificate is installed);
+  the serial console stays interactive on stdio.
 * A reusable integration-test harness (MQTT 5 / 3.1.1, mTLS, HTTPS) lives in
   `test/` — it drives a module over a QEMU chardev or a physical device's USB
   console; see `test/README.md`.
