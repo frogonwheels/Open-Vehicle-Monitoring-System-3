@@ -245,7 +245,8 @@ function loaduri(target, method, uri, data){
   }
   
   $.ajax({ "type": method, "url": uri, "data": data,
-    "timeout": 15000,
+    // 30 s: emulated-flash config saves can take ~15 s
+    "timeout": 30000,
     "beforeSend": function(){
       cont.addClass("loading");
     },

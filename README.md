@@ -89,6 +89,14 @@ Boot testing under QEMU:
   in QEMU builds: enabling it would panic (`LoadStorePIFAddrError`) and reboot
   the module while probing the PHY. Use the openeth interface instead. The
   MCP2515 CAN buses report absent, as expected without the hardware attached.
+* Flash writes are slow under emulation: the wear-levelling/FAT store sits on
+  emulated flash, and each erase/program suspends the cache on both cores for
+  seconds under TCG. A single `config set` takes ~7 s and a web-form save
+  ~15 s, so the web UI request timeout is raised to 30 s; prefer the console
+  for bulk configuration (the test harness drives it that way). This also
+  explains any `Duktape: event handling ... took` / websocket queue overflow
+  warnings seen while a save is in flight - every task stalls with the cache
+  during the write, on hardware the same pause is milliseconds.
 * The emulated ESP32 never completes SAR ADC conversions. Under
   `CONFIG_OVMS_QEMU_OPENETH` the 12 V monitor reports a nominal 12.8 V instead
   of calling `adc_oneshot_read()`, which would busy-wait forever in the
