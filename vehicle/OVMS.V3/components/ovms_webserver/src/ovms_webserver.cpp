@@ -1278,12 +1278,17 @@ void OvmsWebServer::HandleLogin(PageEntry_t& p, PageContext_t& c)
     }
 
     if (error == "") {
-      // ok: set cookie, reload menu, redirect to /cfg/init, /cfg/password, original uri or /home:
+      // ok: set cookie, reload menu, redirect to original uri or /home
+      // (via the setup wizard / password change if still unconfigured):
+#ifdef WEBSRV_HAVE_SETUPWIZARD
       std::string init_step = MyConfig.GetParamValue("module", "init");
+#endif
       if (uri != "")
         c.uri = uri;
+#ifdef WEBSRV_HAVE_SETUPWIZARD
       else if (!init_step.empty() && init_step != "done")
         c.uri = "/cfg/init";
+#endif
       else if (MyConfig.GetParamValue("password", "module").empty())
         c.uri = "/cfg/password";
       else if (c.uri == "/login" || c.uri == "/logout" || c.uri == "/")

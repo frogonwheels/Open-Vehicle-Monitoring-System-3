@@ -682,6 +682,7 @@ void OvmsWebServer::OutputHome(PageEntry_t& p, PageContext_t& c)
       vehicle += "<li><a class=\"btn btn-default\" href=\"" + std::string(e.uri) + "\" target=\"#main\">" + std::string(e.label) + "</a></li>";
   }
 
+#ifdef WEBSRV_HAVE_SETUPWIZARD
   // show setup warning:
   std::string init_step = MyConfig.GetParamValue("module", "init");
   if (init_step.empty()) {
@@ -692,6 +693,10 @@ void OvmsWebServer::OutputHome(PageEntry_t& p, PageContext_t& c)
   }
   // show password warning:
   else if (MyConfig.GetParamValue("password", "module").empty()) {
+#else
+  // no setup wizard in this build: warn only on the missing module password
+  if (MyConfig.GetParamValue("password", "module").empty()) {
+#endif
     c.alert("danger",
       "<p><strong>Warning:</strong> no admin password set. <strong>Web access is open to the public!</strong></p>"
       "<p><a class=\"btn btn-success\" href=\"/cfg/password\" target=\"#main\">Change password now</a></p>");
@@ -741,6 +746,7 @@ void OvmsWebServer::OutputHome(PageEntry_t& p, PageContext_t& c)
 
 void OvmsWebServer::HandleHome(PageEntry_t& p, PageContext_t& c)
 {
+#ifdef WEBSRV_HAVE_SETUPWIZARD
   // redirect to setup wizard?
   std::string init_step = MyConfig.GetParamValue("module", "init");
   if (!init_step.empty() && init_step != "done") {
@@ -749,6 +755,7 @@ void OvmsWebServer::HandleHome(PageEntry_t& p, PageContext_t& c)
     c.done();
     return;
   }
+#endif
 
   std::string moduleid = MyConfig.GetParamValue("vehicle", "id", "OVMS");
   std::string info = "<p class=\"lead\">Welcome to the " + moduleid + " web console.</p>";
