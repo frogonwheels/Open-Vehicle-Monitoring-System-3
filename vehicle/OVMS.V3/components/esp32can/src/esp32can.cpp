@@ -753,12 +753,14 @@ esp_err_t esp32can::WriteFrame(const CAN_frame_t* p_frame)
   // Clear abort command:
   MODULE_ESP32CAN->CMR.B.AT = 0;
 
+#ifndef CONFIG_OVMS_QEMU_OPENETH
   // check if TX buffer is available:
   if (MODULE_ESP32CAN->SR.B.TBS == 0)
     {
     ESP32CAN_EXIT_CRITICAL();
     return ESP_FAIL;
     }
+#endif // QEMU does not emulate the CAN peripheral: pretend the buffer is free.
 
   // copy frame information record
   MODULE_ESP32CAN->MBX_CTRL.FCTRL.FIR.U=p_frame->FIR.U;
@@ -816,6 +818,12 @@ esp_err_t esp32can::Write(const CAN_frame_t* p_frame, TickType_t maxqueuewait /*
 
   // stats & logging:
   canbus::Write(p_frame, maxqueuewait);
+
+#ifdef CONFIG_OVMS_QEMU_OPENETH
+  // No TX-complete interrupt in QEMU: complete the frame inline so the
+  // logging/replay machinery still sees the traffic.
+  canbus::TxCallback(&m_tx_frame, true);
+#endif
 
   return ESP_OK;
   }
