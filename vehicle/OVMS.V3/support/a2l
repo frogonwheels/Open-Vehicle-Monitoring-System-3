@@ -1,5 +1,11 @@
 #!/bin/bash
-elf=~/esp/Open-Vehicle-Monitoring-System-3/vehicle/OVMS.V3/build/ovms3.elf
+# Resolve crash-backtrace addresses to source lines via gdb.
+# Usage: a2l <addr[:frame]>... [elf]
+# The elf argument is anything containing "elf"; the default is the
+# ovms3.elf built in this checkout, resolved relative to the script.
+
+SELF=$(cd "$(dirname "$0")" && pwd)
+elf="$SELF/../build/ovms3.elf"
 for adr in $* ; do
   if [[ "$adr" =~ "elf" ]] ; then
     elf="$adr"
@@ -8,5 +14,12 @@ for adr in $* ; do
   fi
 done
 cmd+=" -ex 'q'"
+
+if [ ! -f "$elf" ]; then
+  echo "elf file not found: $elf"
+  echo "build the firmware first (idf.py build), or pass an elf file as an argument"
+  exit 1
+fi
+
 echo "Using elf file: $elf"
 eval xtensa-esp32-elf-gdb -batch $elf $cmd 2>/dev/null 
