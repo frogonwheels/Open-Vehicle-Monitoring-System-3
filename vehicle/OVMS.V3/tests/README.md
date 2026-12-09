@@ -106,6 +106,30 @@ with the upstream fix in place every boot comes up clean. On a crash it
 prints the symbolized backtrace and the panic block; the full console log
 stays in `tests/work/openeth_crash_console.log`.
 
+### Ioniq 5 poll-loop rig (`tests/hif/`)
+
+```bash
+bash tests/hif/run_hif_responder.sh           # end-to-end check, tears down
+bash tests/hif/run_hif_responder.sh --keep    # leave running; URLs printed
+```
+
+Boots the module under QEMU, loads the `I5` vehicle and starts the CAN
+bridge (`can log start tcpserver simulate crtd tcp://0.0.0.0:3333`, then runs
+`hif_responder.py` - a live UDS responder for the Ioniq 5 poll table
+(IGMP doors/ignition, VMCU drive status, BMC battery pages 1 and 5, AirCon,
+cluster odometer; DID layouts mirror the `hif_can_poll.cpp` decoders,
+unmodelled DIDs get a clean NRC so the poller moves on). The module's
+ISO-TP requests are forwarded over the bridge; the responder's replies
+are injected as received frames, closing the poll loop with no CAN
+hardware (QEMU builds complete esp32can TX inline for this - see
+`components/esp32can`). The check drives the car from the responder's
+web API and verifies the module's `v.e.on` / `v.p.speed` / `v.b.soc`
+metrics follow. With `--keep` the rig stays up: the web UI (default
+http://127.0.0.1:8090) sets ignition, gear, doors, belts, temperatures,
+SoC and battery values live, and the module reacts exactly as it would
+on the road - also usable against a real module (point `--can-host` at
+it and run the same `can log` command on its console).
+
 ## Notes
 
 - The console under load can lag one command behind; `tests/ovmsconsole.py`
