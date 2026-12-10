@@ -1965,7 +1965,9 @@ void OvmsVehicle::VehicleConfigChanged(std::string event, void* data)
     }
 
   // read vehicle specific config:
-  ConfigChanged(param);
+  // config.changed can be signalled while the module is still constructing:
+  if (m_ready)
+    ConfigChanged(param);
   }
 
 void OvmsVehicle::ConfigChanged(OvmsConfigParam* param)
