@@ -310,7 +310,7 @@ void OvmsWebServer::OutputWifiTable(PageEntry_t& p, PageContext_t& c, const std:
     pos_autostart = atoi(c.getvar(buf).c_str());
   }
   else {
-    max = param->m_instances.size();
+    max = param ? param->m_instances.size() : 0;
   }
 
   if (prefix == "client") {
@@ -393,17 +393,18 @@ void OvmsWebServer::OutputWifiTable(PageEntry_t& p, PageContext_t& c, const std:
     }
   }
   else {
-    for (auto const& kv : param->m_instances) {
-      ssid = kv.first;
-      if (endsWith(ssid, ".ovms.staticip") || endsWith(ssid, ".ovms.mac"))
-        continue;
-      pos++;
-      if (ssid == autostart_ssid)
-        pos_autostart = pos;
-      if (prefix == "client")
-        mac = param->GetValue(ssid + ".ovms.mac");
-      gen_row();
-    }
+    if (param)
+      for (auto const& kv : param->m_instances) {
+        ssid = kv.first;
+        if (endsWith(ssid, ".ovms.staticip") || endsWith(ssid, ".ovms.mac"))
+          continue;
+        pos++;
+        if (ssid == autostart_ssid)
+          pos_autostart = pos;
+        if (prefix == "client")
+          mac = param->GetValue(ssid + ".ovms.mac");
+        gen_row();
+      }
   }
 
   c.printf(
@@ -446,7 +447,7 @@ void OvmsWebServer::UpdateWifiTable(PageEntry_t& p, PageContext_t& c, const std:
     }
     sprintf(buf, "%s_pass_%d", prefix.c_str(), i);
     pass = c.getvar(buf);
-    if (pass == "")
+    if (pass == "" && param)
       pass = param->GetValue(ssid);
     if (pass == "") {
       if (i == pos_autostart)
@@ -459,7 +460,7 @@ void OvmsWebServer::UpdateWifiTable(PageEntry_t& p, PageContext_t& c, const std:
       error += "<li>SSID <code>" + ssid + "</code>: password is too short (min " + buf + " chars)</li>";
     }
     newmap[ssid] = pass;
-    if (param->IsDefined(ssid + ".ovms.staticip"))
+    if (param && param->IsDefined(ssid + ".ovms.staticip"))
       newmap[ssid + ".ovms.staticip"] = param->GetValue(ssid + ".ovms.staticip");
     if (prefix == "client") {
       sprintf(buf, "%s_mac_%d", prefix.c_str(), i);
@@ -484,7 +485,8 @@ void OvmsWebServer::UpdateWifiTable(PageEntry_t& p, PageContext_t& c, const std:
 
   if (error == "") {
     // save new map:
-    param->SetMap(newmap);
+    if (param)
+      param->SetMap(newmap);
 
     // set new autostart ssid:
     if (ssid_autostart != "")

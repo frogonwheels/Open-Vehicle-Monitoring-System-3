@@ -82,12 +82,14 @@ void OvmsWebServer::HandleCfgAutoInit(PageEntry_t& p, PageContext_t& c)
         // check for defined client SSIDs:
         OvmsConfigParam* param = MyConfig.CachedParam("wifi.ssid");
         int cnt = 0;
-        for (auto const& kv : param->m_instances) {
-          if (endsWith(kv.first, ".ovms.staticip") || endsWith(kv.first, ".ovms.mac"))
-            continue;
-          if (kv.second != "")
-            cnt++;
-        }
+        if (param) {
+          for (auto const& kv : param->m_instances) {
+            if (endsWith(kv.first, ".ovms.staticip") || endsWith(kv.first, ".ovms.mac"))
+              continue;
+            if (kv.second != "")
+              cnt++;
+          }
+	}
         if (cnt == 0) {
           error += "<li data-input=\"wifi_ssid_client\">Wifi client scan mode invalid: no SSIDs defined!</li>";
         }
@@ -187,19 +189,23 @@ void OvmsWebServer::HandleCfgAutoInit(PageEntry_t& p, PageContext_t& c)
 
   c.input_select_start("… access point SSID", "wifi_ssid_ap");
   OvmsConfigParam* param = MyConfig.CachedParam("wifi.ap");
-  if (param->m_instances.find(wifi_ssid_ap) == param->m_instances.end())
+  if (!param || param->m_instances.find(wifi_ssid_ap) == param->m_instances.end())
     c.input_select_option(wifi_ssid_ap.c_str(), wifi_ssid_ap.c_str(), true);
-  for (auto const& kv : param->m_instances)
-    c.input_select_option(kv.first.c_str(), kv.first.c_str(), (kv.first == wifi_ssid_ap));
+  if (param) {
+    for (auto const& kv : param->m_instances)
+      c.input_select_option(kv.first.c_str(), kv.first.c_str(), (kv.first == wifi_ssid_ap));
+  }
   c.input_select_end();
 
   c.input_select_start("… client mode SSID", "wifi_ssid_client");
   param = MyConfig.CachedParam("wifi.ssid");
   c.input_select_option("Any known SSID (scan mode)", "", wifi_ssid_client.empty());
-  for (auto const& kv : param->m_instances) {
-    if (endsWith(kv.first, ".ovms.staticip") || endsWith(kv.first, ".ovms.mac"))
-      continue;
-    c.input_select_option(kv.first.c_str(), kv.first.c_str(), (kv.first == wifi_ssid_client));
+  if (param) {
+    for (auto const& kv : param->m_instances) {
+      if (endsWith(kv.first, ".ovms.staticip") || endsWith(kv.first, ".ovms.mac"))
+        continue;
+      c.input_select_option(kv.first.c_str(), kv.first.c_str(), (kv.first == wifi_ssid_client));
+    }
   }
   c.input_select_end();
 
