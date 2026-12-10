@@ -130,6 +130,22 @@ SoC and battery values live, and the module reacts exactly as it would
 on the road - also usable against a real module (point `--can-host` at
 it and run the same `can log` command on its console).
 
+The QEMU side is `support/qemu-net.sh --serial-tcp`: the rig calls it with a
+host forward for the CAN bridge and boots the merged image with the console
+on `tcp:127.0.0.1:5555` for the scripted driver. The default host forwards
+stay in place, so while the rig runs the module's own services are reachable
+on the usual host ports (web :8080, https :8443, ssh :2222, telnet :2323).
+`qemu-net.sh` itself is vehicle-agnostic; its rig-relevant options are
+`--hostfwd` (add a host forward, repeatable), `--no-default-hostfwd` (drop
+the defaults) and `--serial-tcp` (console on a socket instead of stdio). For
+manual work, `run_hif_responder.sh --keep` leaves the rig up and prints the
+console and web URLs.
+
+`run_hif_responder.sh --gdb` boots halted for `idf.py gdb`. The gdbstub owns
+host port 3333, so the rig moves the CAN bridge to 13333 (override with
+`OVMS_HIF_CANPORT`); `qemu-net.sh` itself rejects a `--hostfwd` on host port
+3333 when gdb is enabled.
+
 ## Notes
 
 - The console under load can lag one command behind; `tests/ovmsconsole.py`

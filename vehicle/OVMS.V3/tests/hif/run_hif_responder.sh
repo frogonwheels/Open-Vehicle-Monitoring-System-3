@@ -7,38 +7,75 @@
 #
 #   bash tests/hif/run_hif_responder.sh            # end-to-end check
 #   bash tests/hif/run_hif_responder.sh --keep     # leave the rig running
+#   bash tests/hif/run_hif_responder.sh --gdb      # start halted for idf.py gdb
 #
-# With --keep the responder web UI stays up (default http://127.0.0.1:8090)
-# to play with the module interactively; Ctrl-C tears everything down.
+# With --keep the rig stays up (default http://127.0.0.1:8090) to play with
+# the module interactively; Ctrl-C tears everything down. The module's own
+# services stay reachable through qemu-net.sh's standard forwards while the
+# rig runs (web :8080, https :8443, ssh :2222, telnet :2323). With
+# --gdb the CAN bridge moves to host port 13333, because the gdbstub owns
+# 3333; attach with "idf.py gdb" and continue.
+#
+# QEMU is started through support/qemu-net.sh --serial-tcp, so the module
+# console is on tcp:127.0.0.1:5555 (OVMS_HIF_CONSOLEPORT) for the driver.
+#
+# Environment:
+#   OVMS_QEMU            qemu-system-xtensa binary (default: PATH)
+#   OVMS_QEMU_IMAGE      source merged image (default tests/work/flash_image.bin)
+#   OVMS_QEMU_EFUSE      efuse blob (default tests/work/qemu_efuse.bin)
+#   OVMS_HIF_CANPORT     host port for the CAN bridge (3333, or 13333 with --gdb)
+#   OVMS_HIF_WEBPORT     responder web UI port (8090)
+#   OVMS_HIF_CONSOLEPORT module console port (5555)
 set -u
-QEMU=${OVMS_QEMU:-qemu-system-xtensa}
 TESTS=$(cd "$(dirname "$0")/.." && pwd)
+V3=$(cd "$TESTS/.." && pwd)
 WORK="$TESTS/work"
 IMAGE="$WORK/hif_flash.bin"
+IMAGE_SRC=${OVMS_QEMU_IMAGE:-$WORK/flash_image.bin}
 CANPORT=${OVMS_HIF_CANPORT:-3333}
 WEBPORT=${OVMS_HIF_WEBPORT:-8090}
+CONSOLEPORT=${OVMS_HIF_CONSOLEPORT:-5555}
+GDB=0
 
-if [ "${1:-}" = "--keep" ]; then
-  export HIF_KEEP=1
+for arg in "$@"; do
+  case "$arg" in
+    --keep)
+      export HIF_KEEP=1
+      ;;
+    --gdb|-d)
+      GDB=1
+      ;;
+  esac
+done
+
+if [ "$GDB" = 1 ] && [ "$CANPORT" = "3333" ]; then
+  if [ -n "${OVMS_HIF_CANPORT:-}" ]; then
+    echo "gdb uses host port 3333; set OVMS_HIF_CANPORT to another port," \
+         "e.g. 13333" >&2
+    exit 1
+  fi
+  CANPORT=13333
+  echo "gdb uses host port 3333; CAN bridge host port moved to 13333"
 fi
 
-cp -f "$WORK/flash_image.bin" "$IMAGE"
+QEMU_ARGS=(--serial-tcp "$CONSOLEPORT"
+           --hostfwd "tcp:127.0.0.1:${CANPORT}-:${CANPORT}"
+           --flash-file "$IMAGE")
+if [ "$GDB" = 1 ]; then
+  QEMU_ARGS+=(--gdb)
+fi
+
+cp -f "$IMAGE_SRC" "$IMAGE"
 pkill -f "qemu-system-xtensa -M esp32" 2>/dev/null
 sleep 1
 rm -f "$WORK/hif_console.log"
 
-"$QEMU" -M esp32 -m 4M \
-  -drive file="$IMAGE",if=mtd,format=raw \
-  -drive file="$WORK/qemu_efuse.bin",if=none,format=raw,id=efuse \
-  -global driver=nvram.esp32.efuse,property=drive,value=efuse \
-  -global driver=timer.esp32.timg,property=wdt_disable,value=true \
-  -nic user,model=open_eth,hostfwd=tcp:127.0.0.1:${CANPORT}-:${CANPORT} \
-  -chardev socket,id=ser0,host=127.0.0.1,port=5555,server=on,wait=off \
-  -serial chardev:ser0 -display none -monitor none \
+bash "$V3/support/qemu-net.sh" "${QEMU_ARGS[@]}" \
   >"$WORK/hif_qemu.log" 2>&1 &
 QPID=$!
 
 HIF_TESTS="$TESTS" HIF_CANPORT="$CANPORT" HIF_WEBPORT="$WEBPORT" \
+HIF_CONSOLEPORT="$CONSOLEPORT" \
 python3 - <<'PYEOF'
 import json
 import os
@@ -51,11 +88,12 @@ import urllib.request
 TESTS = os.environ['HIF_TESTS']
 CANPORT = os.environ['HIF_CANPORT']
 WEBPORT = os.environ['HIF_WEBPORT']
+CONSOLEPORT = os.environ['HIF_CONSOLEPORT']
 
 sys.path.insert(0, TESTS)
 from ovmsconsole import Console
 
-con = Console('tcp:127.0.0.1:5555', TESTS + '/work/hif_console.log')
+con = Console('tcp:127.0.0.1:%s' % CONSOLEPORT, TESTS + '/work/hif_console.log')
 con.connect()
 if not con.wait_for(b'OVMS#', 300, 'boot prompt'):
     print('FAIL: no boot prompt')
@@ -158,8 +196,10 @@ ok = truthy(on) and numeric(spd) == 72.0 and abs((numeric(soc) or -1) - 55.5) < 
 
 if ok and os.environ.get('HIF_KEEP'):
     print('PASS - rig left running:')
-    print('  web UI:   http://127.0.0.1:%s/' % WEBPORT)
-    print('  console:  tcp://127.0.0.1:5555')
+    print('  module:   http://127.0.0.1:8080/   (https :8443)')
+    print('            ssh -p 2222 ovms@127.0.0.1 / telnet :2323')
+    print('  responder web UI: http://127.0.0.1:%s/' % WEBPORT)
+    print('  module console:   tcp://127.0.0.1:%s' % CONSOLEPORT)
     print('  (Ctrl-C here tears everything down)')
     try:
         while True:
