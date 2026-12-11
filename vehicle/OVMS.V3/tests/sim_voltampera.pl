@@ -1,5 +1,21 @@
 #!/usr/bin/perl
 
+# Help runs before the module loads, so it works without IPC::Open2.
+BEGIN {
+  if (@ARGV && $ARGV[0] =~ /^(?:-h|--help|-\?)$/) {
+    print <<'USAGE';
+Simulate a Chevy Volt / Opel Ampera BMS over an OVMS CAN-over-TCP log.
+
+Usage: sim_voltampera.pl [-h|--help|-?]
+
+Connects with nc to devbench.local:3000, reads the module's CAN log, and
+answers UDS 0x22 read-data-by-identifier requests from a fixed PID table.
+The host, port and PID values are set at the top of the script.
+USAGE
+    exit 0;
+  }
+}
+
 use IPC::Open2;
 
 my %pr =

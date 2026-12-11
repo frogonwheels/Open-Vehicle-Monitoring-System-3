@@ -153,3 +153,10 @@ class Console:
                 self.dev.close()
         finally:
             self.log.close()
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] not in ('-h', '--help', '-?'):
+        sys.exit('ovmsconsole.py is a library; import Console from it')
+    print(__doc__.strip())

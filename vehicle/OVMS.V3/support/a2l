@@ -4,6 +4,24 @@
 # The elf argument is anything containing "elf"; the default is the
 # ovms3.elf built in this checkout, resolved relative to the script.
 
+case "${1:-}" in
+  -h|--help|-\?)
+    cat <<'EOF'
+Resolve crash-backtrace addresses to source lines with gdb.
+
+Usage: a2l <addr[:frame]>... [elf-file]
+
+  addr[:frame]   PC:SP pair from an OVMS panic backtrace (repeatable)
+  elf-file       anything containing "elf"; replaces the default
+                 build/ovms3.elf resolved next to this script
+
+Example:
+  a2l 0x40359c70:0x3ffcf700 0x402f3786:0x3ffcf720
+EOF
+    exit 0
+    ;;
+esac
+
 SELF=$(cd "$(dirname "$0")" && pwd)
 elf="$SELF/../build/ovms3.elf"
 for adr in $* ; do

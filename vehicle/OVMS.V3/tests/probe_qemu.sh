@@ -2,6 +2,26 @@
 # Fast boot probe: start QEMU on the image, capture ~45s of console,
 # report whether the store mounts / wl fails / what crashed.
 #   probe_qemu.sh [qemu-binary]     (default: the IDF tool QEMU)
+
+usage() {
+  cat <<'EOF'
+Boot the merged image under QEMU for ~45 s and summarise the console.
+
+Usage: probe_qemu.sh [qemu-binary] [-h|--help|-?]
+
+  qemu-binary      qemu-system-xtensa to use (default: from PATH)
+  -h, --help, -?   show this help
+
+Expects tests/work/flash_image.bin and tests/work/qemu_efuse.bin; boots a
+copy, so the merged image is not modified. Reports boot lines, store mount
+/ format, wl failures, panics and FPU coprocessor crashes.
+EOF
+}
+
+case "${1:-}" in
+  -h|--help|-\?) usage; exit 0 ;;
+esac
+
 set -u
 QEMU_BIN=${1:-qemu-system-xtensa}
 WORK=$(cd "$(dirname "$0")" && pwd)/work

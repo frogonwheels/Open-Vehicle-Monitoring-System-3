@@ -9,6 +9,30 @@
 # Usage: bash tests/openeth_boot_race_repro.sh [n_boots]
 # Env:   OVMS_QEMU, OVMS_QEMU_IMAGE, OVMS_QEMU_EFUSE as for the suites.
 # Scratch (per-boot image copies, console log) goes to tests/work/.
+
+usage() {
+  cat <<'EOF'
+Reproduce the ESP-IDF openeth/esp_netif RX boot-race crash under QEMU.
+
+Usage: openeth_boot_race_repro.sh [n_boots] [-h|--help|-?]
+
+  n_boots           boots to try (default 3); stops at the first crash
+  -h, --help, -?    show this help
+
+Hammers the forwarded web port from t=0 so a frame lands while the netif is
+being added, then symbolizes the panic. Exits 3 when a crash reproduces.
+
+Environment:
+  OVMS_QEMU         qemu-system-xtensa binary (default from PATH)
+  OVMS_QEMU_IMAGE   merged image (default tests/work/flash_image.bin)
+  OVMS_QEMU_EFUSE   efuse blob (default tests/work/qemu_efuse.bin)
+EOF
+}
+
+case "${1:-}" in
+  -h|--help|-\?) usage; exit 0 ;;
+esac
+
 set -u
 TESTS=$(cd "$(dirname "$0")" && pwd)
 WORK="$TESTS/work"

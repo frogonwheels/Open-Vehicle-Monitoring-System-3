@@ -14,6 +14,31 @@
 #   OVMS_CONSOLE        tcp:HOST:PORT | serial:PORT[:BAUD]
 #   OVMS_MODULE_BROKER  address the module is told to connect to
 #   OVMS_WORK           scratch dir for logs and captures
+
+usage() {
+  cat <<'EOF'
+Run the MQTT5 topic-alias end-to-end suite against mosquitto.
+
+Usage: run_mqtt5.sh [-h|--help|-?]
+
+Starts mosquitto and the byte-capture proxy, drives the module over its
+console, and checks the captured MQTT5 CONNECT/PUBLISH wire format.
+The MQTT 3.1.1 regression variant is run_mqtt31.sh.
+
+Environment:
+  OVMS_QEMU           qemu-system-xtensa binary; empty = already running
+  OVMS_QEMU_IMAGE     merged flash image (default tests/work/flash_image.bin)
+  OVMS_QEMU_EFUSE     efuse blob (default tests/work/qemu_efuse.bin)
+  OVMS_CONSOLE        tcp:HOST:PORT | serial:PORT[:BAUD]
+  OVMS_MODULE_BROKER  address the module connects to (default 10.0.2.2)
+  OVMS_WORK           scratch dir for logs and captures
+EOF
+}
+
+case "${1:-}" in
+  -h|--help|-\?) usage; exit 0 ;;
+esac
+
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=${OVMS_WORK:-$HERE/../work}

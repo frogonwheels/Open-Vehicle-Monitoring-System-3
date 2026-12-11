@@ -164,6 +164,9 @@ PHASES = {
 }
 
 if __name__ == '__main__':
+    if any(a in ('-h', '--help', '-?') for a in sys.argv[1:]):
+        print(__doc__.strip())
+        sys.exit(0)
     name = sys.argv[1] if len(sys.argv) > 1 else 'happy'
     phase = PHASES.get(name)
     if phase is None:

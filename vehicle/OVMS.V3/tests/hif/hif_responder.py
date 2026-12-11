@@ -32,6 +32,7 @@ import json
 import os
 import re
 import socket
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -610,11 +611,20 @@ tick(); setInterval(tick, 1000);
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('--can-host', default='127.0.0.1')
-    ap.add_argument('--can-port', type=int, default=3333)
-    ap.add_argument('--web-host', default='127.0.0.1')
-    ap.add_argument('--web-port', type=int, default=8090)
+    ap = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog='Then open http://<web-host>:<web-port>/ and drive the car.')
+    ap.add_argument('--can-host', default='127.0.0.1',
+                    help='host of the module CAN-over-TCP bridge (127.0.0.1)')
+    ap.add_argument('--can-port', type=int, default=3333,
+                    help='port of the module CAN-over-TCP bridge (3333)')
+    ap.add_argument('--web-host', default='127.0.0.1',
+                    help='responder web UI bind address (127.0.0.1)')
+    ap.add_argument('--web-port', type=int, default=8090,
+                    help='responder web UI port (8090)')
+    if '-?' in sys.argv[1:]:
+        ap.print_help()
+        return
     args = ap.parse_args()
 
     r = Responder(args.can_host, args.can_port)

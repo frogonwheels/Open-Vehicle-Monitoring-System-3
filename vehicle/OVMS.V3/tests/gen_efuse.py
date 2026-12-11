@@ -40,6 +40,9 @@ def extract_from_idf(idf_path):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help', '-?'):
+        print(__doc__.strip())
+        return 0
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
         os.path.dirname(os.path.abspath(__file__)), 'work', 'qemu_efuse.bin')
     data = extract_from_idf(os.environ.get('IDF_PATH', '')) \

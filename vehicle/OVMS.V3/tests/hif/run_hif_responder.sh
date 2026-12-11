@@ -26,6 +26,30 @@
 #   OVMS_HIF_CANPORT     host port for the CAN bridge (3333, or 13333 with --gdb)
 #   OVMS_HIF_WEBPORT     responder web UI port (8090)
 #   OVMS_HIF_CONSOLEPORT module console port (5555)
+
+usage() {
+  cat <<'EOF'
+Boot the module under QEMU and check the Ioniq 5 poll loop end to end.
+
+Usage: run_hif_responder.sh [--keep] [--gdb] [-h|--help|-?]
+
+  --keep           leave the rig running for interactive use (Ctrl-C stops)
+  --gdb, -d        start QEMU halted for idf.py gdb; CAN bridge moves to 13333
+  -h, --help, -?   show this help
+
+Loads vehicle I5, starts the CAN-over-TCP bridge and the live UDS responder,
+then drives the car and checks v.e.on, v.p.speed and v.b.soc.
+
+Environment:
+  OVMS_QEMU            qemu-system-xtensa binary (default: PATH)
+  OVMS_QEMU_IMAGE      source merged image (default tests/work/flash_image.bin)
+  OVMS_QEMU_EFUSE      efuse blob (default tests/work/qemu_efuse.bin)
+  OVMS_HIF_CANPORT     host port for the CAN bridge (3333, 13333 with --gdb)
+  OVMS_HIF_WEBPORT     responder web UI port (8090)
+  OVMS_HIF_CONSOLEPORT module console port (5555)
+EOF
+}
+
 set -u
 TESTS=$(cd "$(dirname "$0")/.." && pwd)
 V3=$(cd "$TESTS/.." && pwd)
@@ -39,6 +63,10 @@ GDB=0
 
 for arg in "$@"; do
   case "$arg" in
+    -h|--help|-\?)
+      usage
+      exit 0
+      ;;
     --keep)
       export HIF_KEEP=1
       ;;

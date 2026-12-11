@@ -18,6 +18,10 @@ CONSOLE = os.environ.get('OVMS_CONSOLE', 'tcp:127.0.0.1:5555')
 BROKER = os.environ.get('OVMS_MODULE_BROKER', '10.0.2.2')
 WORK = os.environ.get('OVMS_WORK', os.path.join(HERE, '..', 'work'))
 
+if any(a in ('-h', '--help', '-?') for a in sys.argv[1:]):
+    print(__doc__.strip())
+    sys.exit(0)
+
 con = Console(CONSOLE, os.path.join(WORK, 'mqtt31_console.log'))
 con.connect()
 print(f'connected to {CONSOLE}', flush=True)

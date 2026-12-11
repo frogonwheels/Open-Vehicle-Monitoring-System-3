@@ -10,6 +10,10 @@ from ovmsconsole import Console  # noqa: E402
 CONSOLE = os.environ.get('OVMS_CONSOLE', 'tcp:127.0.0.1:5555')
 WORK = os.environ.get('OVMS_WORK', os.path.join(HERE, '..', 'work'))
 
+if any(a in ('-h', '--help', '-?') for a in sys.argv[1:]):
+    print(__doc__.strip())
+    sys.exit(0)
+
 con = Console(CONSOLE, os.path.join(WORK, 'mtls_console.log'))
 con.connect()
 buf, ok = con.wait_for(b'Binding to port 443 (https)', 300,

@@ -56,6 +56,38 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 PROJ="$HERE/.."
 
+usage() {
+  cat <<'EOF'
+Boot the OVMS module under QEMU with the console services on the host.
+
+Usage: support/qemu-net.sh [options] [idf.py qemu arguments]
+
+Options:
+  --hostfwd SPEC        add a host forward (repeatable), e.g.
+                        tcp:127.0.0.1:3333-:3333
+  --no-default-hostfwd  skip the default ssh/telnet/web forwards
+  --serial-tcp [PORT]   run QEMU directly with the console on a TCP socket
+                        (default port 5555) instead of stdio
+  --flash-file IMAGE    boot an existing merged image (keeps its store)
+  --gdb, -d             add the gdbstub; QEMU starts halted
+  -h, --help, -?        show this help
+
+Anything else is passed to "idf.py qemu".
+
+Environment:
+  IDF_PATH          ESP-IDF checkout (not needed for --serial-tcp with
+                    --flash-file)
+  IDF_TOOLS_PATH    ESP-IDF tools directory
+  OVMS_QEMU         qemu-system-xtensa binary to use
+  OVMS_HOSTFWD      replace the default hostfwd list
+  OVMS_QEMU_EXTRA   additional QEMU arguments
+  OVMS_SERIAL_PORT  default --serial-tcp port (5555)
+  OVMS_QEMU_EFUSE   efuse image for --serial-tcp
+
+Default mode forwards ssh :2222, telnet :2323, web :8080 and https :8443.
+EOF
+}
+
 HOSTFWD_EXTRA=()
 DEFAULT_FWD=1
 SERIAL_TCP=0
@@ -65,6 +97,10 @@ GDB=0
 IDF_ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
+    -h|--help|-\?)
+      usage
+      exit 0
+      ;;
     --hostfwd)
       [ $# -ge 2 ] || { echo "--hostfwd needs an argument" >&2; exit 2; }
       HOSTFWD_EXTRA+=("$2")

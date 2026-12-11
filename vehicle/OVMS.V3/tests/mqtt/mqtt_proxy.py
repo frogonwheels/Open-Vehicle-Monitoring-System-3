@@ -12,6 +12,7 @@ Environment:
 """
 import os
 import socket
+import sys
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,6 +74,9 @@ def handle(client):
 
 
 def main():
+    if any(a in ('-h', '--help', '-?') for a in sys.argv[1:]):
+        print(__doc__.strip())
+        return 0
     os.makedirs(CAPTURE_DIR, exist_ok=True)
     open(C2B_PATH, 'wb').close()
     open(B2C_PATH, 'wb').close()

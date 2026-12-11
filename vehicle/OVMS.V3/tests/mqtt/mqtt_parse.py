@@ -237,6 +237,9 @@ def load(path):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help', '-?'):
+        print(__doc__.strip())
+        return 0
     capdir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'work')
     c2b = load(os.path.join(capdir, 'mqtt_c2b.bin'))
     b2c = load(os.path.join(capdir, 'mqtt_b2c.bin'))

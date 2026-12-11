@@ -17,6 +17,23 @@
 #
 # Usage: gen_pki.sh [output-dir]     (default: tests/work/pki)
 set -eu
+
+usage() {
+  cat <<'EOF'
+Generate the EC P-256 test PKI for the MQTT/mTLS integration suites.
+
+Usage: gen_pki.sh [output-dir] [-h|--help|-?]
+
+  output-dir      where the CA, server, client and webserver keys and
+                  certificates are written (default tests/work/pki)
+  -h, --help, -?  show this help
+EOF
+}
+
+case "${1:-}" in
+  -h|--help|-\?) usage; exit 0 ;;
+esac
+
 OUT=${1:-$(cd "$(dirname "$0")" && pwd)/work/pki}
 mkdir -p "$OUT"
 cd "$OUT"

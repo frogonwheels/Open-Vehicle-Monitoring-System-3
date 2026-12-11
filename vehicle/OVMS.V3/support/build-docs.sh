@@ -15,6 +15,27 @@
 #   OVMS_DOCS_OPTS   SPHINXOPTS override (default: -W, or empty with --lenient)
 set -eu
 
+usage() {
+  cat <<'EOF'
+Build the OVMS documentation like CI: Sphinx, warnings are errors.
+
+Usage: build-docs.sh [--lenient] [-h|--help|-?]
+
+Options:
+  --lenient        allow Sphinx warnings (CI uses -W)
+  -h, --help, -?   show this help
+
+Environment:
+  OVMS_DOCS_VENV   virtualenv location
+                   (default tests/work/docs-venv, git-ignored)
+  OVMS_DOCS_OPTS   SPHINXOPTS override (default -W; empty with --lenient)
+EOF
+}
+
+case "${1:-}" in
+  -h|--help|-\?) usage; exit 0 ;;
+esac
+
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 DOCS="$ROOT/docs"
 VENV=${OVMS_DOCS_VENV:-"$ROOT/vehicle/OVMS.V3/tests/work/docs-venv"}

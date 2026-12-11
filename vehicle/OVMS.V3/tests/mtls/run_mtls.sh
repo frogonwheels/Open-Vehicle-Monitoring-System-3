@@ -13,6 +13,30 @@
 # Environment (also see run_mqtt5.sh):
 #   OVMS_PKI_DIR       test PKI (default tests/work/pki; gen_pki.sh)
 #   OVMS_MODULE_HTTP   base URL for the W1 HTTPS fetch
+
+usage() {
+  cat <<'EOF'
+Run the mTLS end-to-end suite against mosquitto.
+
+Usage: run_mtls.sh [happy|modfail [wrongca|wrongsan]|webinject] [-h|--help|-?]
+
+  happy            install CA/client/webserver certs, connect over mTLS,
+                   then verify rejection and recovery without the client key
+  modfail [conf]   expect clean failure against an untrusted or wrong-SAN
+                   broker certificate (conf: wrongca, the default, or wrongsan)
+  webinject        install the webserver certificate, reset, fetch over HTTPS
+  -h, --help, -?   show this help
+
+Environment (see run_mqtt5.sh for the shared ones):
+  OVMS_PKI_DIR       test PKI (default tests/work/pki; gen_pki.sh)
+  OVMS_MODULE_HTTP   base URL for the W1 HTTPS fetch
+EOF
+}
+
+case "${1:-}" in
+  -h|--help|-\?) usage; exit 0 ;;
+esac
+
 set -u
 PHASE=${1:-happy}
 CONF=${2:-wrongca}

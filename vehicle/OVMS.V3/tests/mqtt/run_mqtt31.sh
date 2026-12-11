@@ -2,6 +2,22 @@
 # MQTT 3.1.1 default regression: same rig as run_mqtt5.sh, 3.1.1 driver.
 # See run_mqtt5.sh for the environment contract.
 set -u
+
+usage() {
+  cat <<'EOF'
+Run the MQTT 3.1.1 default regression suite against mosquitto.
+
+Usage: run_mqtt31.sh [-h|--help|-?]
+
+Same rig and environment as run_mqtt5.sh, but checks that the CONNECT is
+protocol level 4, the CONNACK has no MQTT5 properties and no PUBLISH uses
+topic aliases.
+EOF
+}
+
+case "${1:-}" in
+  -h|--help|-\?) usage; exit 0 ;;
+esac
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=${OVMS_WORK:-$HERE/../work}
 QEMU=${OVMS_QEMU:-}

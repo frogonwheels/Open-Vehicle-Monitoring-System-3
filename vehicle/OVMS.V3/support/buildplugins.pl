@@ -1,6 +1,24 @@
 #!/usr/bin/perl
 
+# Help runs before the module loads, so it works without JSON::XS installed.
+BEGIN {
+  if (@ARGV && $ARGV[0] =~ /^(?:-h|--help|-\?)$/) {
+    print <<'USAGE';
+Build the plugin registry and release it to the web server directory.
+
+Usage: buildplugins.pl [-h|--help|-?]
+
+Fetches the plugin repository, writes dst/plugins.json from each plugin's
+metadata, records the revision in dst/plugins.rev, and rsyncs the result.
+Requires JSON::XS, git and rsync; paths are fixed in the script.
+
+USAGE
+    exit 0;
+  }
+}
+
 use JSON::XS;
+
 
 #my $coder = JSON::XS->new->utf8->pretty->allow_nonref;
 my $coder = JSON::XS->new->utf8->allow_nonref;
